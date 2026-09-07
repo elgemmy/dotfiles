@@ -1,49 +1,68 @@
-# My Ubuntu / Debian setup
+# My Ubuntu / Debian setup — Stow experiment
 
-My personal Zsh, Vim, Kitty and editor configuration, development runtimes, and custom AppImage/tarball utilities. Ubuntu/Debian on x86_64.
+The same custom setup, with GNU Stow managing configuration symlinks. NVM, rustup, Starship, Oh My Zsh, upstream Kitty, saved preferences and AppImage/tar utilities are preserved.
 
-## Install
+## Try it
 
-Run as your normal user with sudo access:
+Use a separate clone so you can compare it with the original setup. On Ubuntu/Debian x86_64, as your normal user with sudo access:
 
 ```bash
-sudo apt-get update && sudo apt-get install -y git && git clone https://github.com/elgemmy/my-linux-configs.git "$HOME/my-linux-configs" && bash "$HOME/my-linux-configs/install.sh"
+sudo apt-get update && sudo apt-get install -y git && git clone --branch experiment/ubuntu-stow https://github.com/elgemmy/my-linux-configs.git "$HOME/my-linux-configs-stow" && bash "$HOME/my-linux-configs-stow/install.sh"
 ```
 
-The default is the complete desktop setup. Existing config conflicts are backed up before linking the saved files. Keep the clone in place: the links point into it.
+This installs the complete desktop profile and Stow, runs your existing custom runtime installers, backs up conflicting configs, then links the saved files. Existing links from the other clone are backed up too. Keep this clone in place while using its configs.
 
-| What | Installed through |
-| --- | --- |
-| Node | NVM, using the version in `versions.conf` |
-| Rust | rustup, using the toolchain in `versions.conf` |
-| Zsh prompt and plugins | Starship, Oh My Zsh and the saved plugin revisions |
-| Kitty | Its official upstream binary installer, not apt |
-| CLI tools, Python/venv/pipx and fonts | apt |
-| AppImage and tarball managers | Your custom `appimage-*` and `tar-*` commands |
-| Zsh, Vim, Kitty sessions, VS Code, Cursor, Zed | Your saved configurations and keybindings |
+Already have your programs installed? Install Stow with `sudo apt-get install stow`, then run `bash ~/my-linux-configs-stow/install.sh --config-only` to try just the config layout.
 
-Your shell aliases, helpers, welcome screen, local/work overrides and Kitty daily session remain part of the setup. Editor applications/extensions and login-shell/default-terminal/autostart changes keep their existing separate commands; see `editors/` and `extras/desktop-preferences.sh`.
+## Everyday commands
 
-## Common commands
-
-From the clone:
+From this clone:
 
 ```bash
-bash install.sh --plan                 # preview; no changes
-bash install.sh --config-only          # link configs/utilities; skip packages/downloads
-bash install.sh --profile developer    # shell, Git, Vim, Node, Rust, Python, app utilities
+bash install.sh --plan                 # preview files/packages without changes
+bash install.sh --config-only          # back up conflicts and stow configs/utilities
+bash install.sh --profile developer    # CLI setup with your custom runtimes
 bash install.sh --profile minimal      # shell, Git, Vim and app utilities
-bash doctor.sh                        # read-only installation checks
+bash install.sh --unstow               # remove this clone's config/utility links
+bash doctor.sh                        # inspect packages, runtimes and links
 ```
 
-Install/update/remove applications with `appimage-install`, `appimage-update`, `appimage-uninstall`, `tar-install`, `tar-update` and `tar-uninstall`. Their existing arguments and behavior are preserved; examples are in [appimages/README.md](appimages/README.md) and [tarapps/README.md](tarapps/README.md). These commands install the application files you supply.
+The default profile is `desktop`. Add `--profile minimal` or `--profile developer` to link or unlink a subset. Unstowing does not uninstall programs, restore backups automatically, or touch unrelated settings.
 
-## Updates and recovery
+## How Stow fits
 
-Run `git pull --ff-only` and `bash install.sh` to apply repo updates. Runtime versions/checksums remain in `versions.conf`; they are the existing saved versions, not a claim to be the newest release. NVM and rustup retain their normal version-switching/update commands. To update the upstream Kitty binary explicitly: `bash modules/kitty.sh update` ([upstream installer](https://sw.kovidgoyal.net/kitty/binary/)).
+Each package mirrors its destination directory. Editing a linked config edits the version in this repo, ready for `git diff` and a commit.
 
-Keep machine-specific shell settings in `~/.zshrc.local` and `~/.zshrc.work`. Backups and manifests are printed when conflicts are moved, under `${XDG_STATE_HOME:-~/.local/state}/linux-config/backups/`. Remove the setup-managed replacement, then run `tools/restore-config-backup <backup-directory>` to restore saved conflicts. Config deployment rolls back on failure; package/runtime installations are separate.
+| Saved file | Linked destination |
+| --- | --- |
+| `stow/home/vim/.vimrc` | `~/.vimrc` |
+| `stow/home/shell/.zshrc` | `~/.zshrc` |
+| `stow/home/utilities/.local/bin/tar-install` | `~/.local/bin/tar-install` |
+| `stow/config/kitty/kitty/kitty.conf` | `$XDG_CONFIG_HOME/kitty/kitty.conf` |
+| `stow/data/kitty/applications/kdev.desktop` | `$XDG_DATA_HOME/applications/kdev.desktop` |
 
-Component scripts and reference guides remain available. The command above is the normal setup path; you do not need to run each component installer.
+The three roots support both normal and custom XDG paths (`~/.config` and `~/.local/share` by default). Stow uses individual file links with `--no-folding`, so shared editor/config directories stay ordinary directories. Old repo paths such as `vim/vimrc` and `appimages/bin/appimage-install` retain compatibility links where those files existed; the canonical content lives under `stow/`.
 
-Validation: `bash tests/run.sh` tests deployment/backups and plans without installing host packages. Fresh-machine GUI and upstream-download installation still need a native machine test.
+You can also use Stow directly. For example, to manage just Vim:
+
+```bash
+stow --dir=stow/home --target="$HOME" --no-folding vim
+stow --dir=stow/home --target="$HOME" --no-folding --delete vim
+```
+
+The wrapper handles profiles and backups. Direct Stow commands refuse conflicting files; avoid `--adopt` here because it replaces repo contents with the machine's files. Details: [GNU Stow manual](https://man.archlinux.org/man/stow.8).
+
+## Updates and switching back
+
+Run `git pull --ff-only` and `bash install.sh --config-only` for config updates. If you plan to delete or rename package files, unstow them first. Your runtime versions remain in `versions.conf`; Stow does not replace their install/update mechanisms. Explicit upstream Kitty update: `bash modules/kitty.sh update`.
+
+Conflicts are preserved under `${XDG_STATE_HOME:-~/.local/state}/linux-config/backups/`; setup prints the backup directory. To return to the old setup:
+
+1. Run `bash install.sh --unstow` from this clone.
+2. Run `tools/restore-config-backup <printed-backup-directory>` to restore your previous files/links.
+
+Or rerun the old clone's installer after unstowing. Keep the old clone available if your backup contains links to it. Do not switch branches or remove this clone while its links are active.
+
+Local shell settings in `~/.zshrc.local` and `~/.zshrc.work` remain untouched. A directory or directory symlink blocking a config destination is reported before installation; setup never moves an entire shared directory aside. Configuration failures roll back links created and files moved in that run. Package/runtime changes are separate.
+
+Tests: `bash tests/run.sh` requires GNU Stow and Zsh. It uses real Stow with temporary homes to verify migration, reruns, custom XDG paths, backups, rollback, unlinking and restoration. Upstream runtime downloads and a fresh graphical desktop install are not exercised by those tests.

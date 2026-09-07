@@ -6,18 +6,29 @@ source "$ROOT/lib/common.sh"
 # shellcheck source=lib/deploy.sh
 source "$ROOT/lib/deploy.sh"
 
-profile=desktop plan=false config_only=false
+profile=desktop plan=false config_only=false unstow=false
 while (($#)); do
   case "$1" in
     --profile) (($# >= 2)) || die "--profile needs a value"; profile=$2; shift 2 ;;
     --plan) plan=true; shift ;;
     --non-interactive) shift ;;
     --config-only) config_only=true; shift ;;
-    -h|--help) echo 'Usage: setup.sh [--profile minimal|developer|desktop] [--plan] [--config-only]'; exit 0 ;;
+    --unstow) unstow=true; shift ;;
+    -h|--help) echo 'Usage: setup.sh [--profile minimal|developer|desktop] [--plan] [--config-only] [--unstow]'; exit 0 ;;
     *) die "unknown argument: $1" ;;
   esac
 done
 validate_profile "$profile"; platform_check "$plan"; read_profile "$profile"
+if $unstow; then
+  if $plan; then
+    echo "Would unstow configs/utilities for profile: $profile"
+    deployment_mappings "${MODULES[@]}"
+  else
+    deploy_remove "${MODULES[@]}"
+  fi
+  exit 0
+fi
+deploy_preflight "${MODULES[@]}"
 
 packages=(); for module in "${MODULES[@]}"; do while IFS= read -r pkg; do [[ -z $pkg || $pkg == \#* ]] || packages+=("$pkg"); done < "$ROOT/packages/$module"; done
 mapfile -t packages < <(printf '%s\n' "${packages[@]}" | sort -u)
@@ -35,6 +46,9 @@ echo 'Custom AppImage/tar install, update and uninstall commands are included.'
 [[ $profile != desktop ]] || echo 'Desktop preferences are opt-in: extras/desktop-preferences.sh'
 $plan && exit 0
 
+if $config_only; then
+  command -v stow >/dev/null || die '--config-only needs GNU Stow already installed: sudo apt-get install stow'
+fi
 if ! $config_only && ((${#missing[@]})); then
   sudo apt-get update
   bad=()
@@ -60,7 +74,7 @@ ln_compat() {
   ln -sfnT "$(command -v "$target")" "$link"
 }
 ln_compat batcat bat; ln_compat fdfind fd
-deployment_mappings "${MODULES[@]}" | deploy_apply
+deploy_apply "${MODULES[@]}"
 if [[ " ${MODULES[*]} " == *' git '* ]]; then git config --global core.excludesFile "$XDG_CONFIG_HOME/git/ignore"; fi
 if ! $config_only && ! "$ROOT/doctor.sh" --profile "$profile"; then
   echo "Setup finished, but required checks failed. Review the doctor output above." >&2
