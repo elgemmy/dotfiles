@@ -1,55 +1,45 @@
-# Ubuntu/Debian workstation bootstrap
+# Ubuntu / Debian dotfiles
 
-The supported path is a straightforward Bash bootstrap for **Ubuntu (primary)** and Debian on amd64/x86_64. Run it from any directory; it refuses root. `setup.sh` mutates the machine, while `doctor.sh` is strictly read-only (no sudo, writes, or network).
+My everyday terminal setup: Zsh with Vim keys, completion, suggestions and highlighting; Vim; Git shortcuts; and CLI development tools. Ubuntu and Debian only.
 
-```bash
-./setup.sh --profile developer --plan       # local plan; no writes/sudo/downloads/logs
-./setup.sh --profile developer
-./setup.sh --profile minimal --non-interactive
-./doctor.sh --profile developer
-```
+## Install
 
-`--non-interactive` requires an explicit profile and never reads stdin. There is no `--only` or `--check` mode.
-
-## Fully expanded profiles
-
-* `minimal`: `core shell git vim`
-* `developer`: `core shell git vim python node rust`
-* `desktop`: `core shell git vim python node rust fonts kitty editors`
-
-Go and Java are intentional extras, never profile dependencies:
+Run as your normal user on an existing Ubuntu/Debian system with `sudo` access:
 
 ```bash
-./extras/install.sh             # interactive selection
-./extras/install.sh go java     # explicit
+sudo apt-get update && sudo apt-get install -y git && git clone https://github.com/elgemmy/my-linux-configs.git ~/my-linux-configs && bash ~/my-linux-configs/install.sh
 ```
 
-Go uses the distribution `golang-go`; Java installs exactly the distribution `default-jdk` and reports a `JAVA_HOME` dynamically derived from the selected `java`. Apt packages are intentionally unpinned. Node, Rust, Starship, Oh My Zsh, and its custom plugins use the revisions or checksums recorded in `versions.conf`; upstream release publishers remain an explicit trust boundary.
+This installs distro packages for Git, Zsh, Vim, tmux, curl, build tools, jq, ripgrep, fd, bat, fzf, tig, Python/venv/pipx and Node/npm. Packages stay updated through apt. No source builds, plugin manager, or downloaded runtime installers.
 
-## Package and configuration policy
+Run `zsh` to try it. To use it for future logins: `chsh -s "$(command -v zsh)"`, then log out and back in.
 
-All profile package requirements are collected first. Installed packages are queried without sudo. If anything is missing, setup performs one `apt-get update`, verifies every candidate, then one fatal `apt-get install` transaction. If complete, apt is not called. Python is distro Python plus `venv`, pip and pipx—never `pip --user` or `--break-system-packages`. Common CLI tools come from apt; `batcat`/`fdfind` compatibility names are placed in `~/.local/bin` without Cargo builds.
+## Options
 
-Configuration deployment uses explicit **per-file symlinks** from the home directory into this repository. Keep the clone in a stable location: moving or deleting it breaks managed configuration until setup is rerun from the new path. Correct links are no-ops. Every conflicting file, directory, or link in one run is moved into one timestamped `$XDG_STATE_HOME/linux-config/backups/` tree, preserving its absolute-path-relative layout; `manifest.tsv` records backup/link operations. A deployment error rolls back links changed in that phase. This is transactional only for config deployment: apt changes and user changes after a successful prior run are outside recovery. Shared editor directories are never wholesale linked.
+From the cloned repo (flags can be combined):
 
-To recover a preserved conflict, first review the manifest and current target, remove the setup-managed replacement, then run `tools/restore-config-backup <backup-directory>`. The recovery tool refuses to overwrite an existing target.
+| Command | Effect |
+| --- | --- |
+| `bash install.sh` | Install CLI tools and shell/Vim/Git ignore configs |
+| `bash install.sh --desktop` | Also install Kitty and fonts, and copy Kitty settings |
+| `bash install.sh --editors` | Also copy saved VS Code, Cursor and Zed settings/keybindings |
+| `bash install.sh --config-only` | Copy configs without package installation |
+| `bash install.sh --dry-run` | Preview packages and file destinations |
 
-Git setup owns only the XDG global ignore file. It never changes identity, credentials, SSH, or `gh`; doctor warns when identity is missing. Editor settings, keybindings, and extension lists remain under `editors/`. Setup deploys each config file but never installs extensions. Install desired IDs manually, for example:
+Editor applications and extensions are separate; saved extension lists are in `editors/`. Editor settings replace the corresponding files after backup, so opt in when you want this whole preset.
 
-```bash
-xargs -n1 code --install-extension < editors/vscode/extensions.txt
-```
+Need another language? `sudo apt-get install rustc cargo golang-go default-jdk`. Versions come from your distro; add your preferred version manager yourself if a project needs something newer.
 
-The Zsh config is a small loader plus a managed feature module. Existing aliases and productivity functions are preserved, while optional Kitty, Bitwarden, Java, NVM, Starship, eza, bat, fd, and rg behavior activates only when available. It does not force `TERM`, `LANG`, or `LC_ALL`, and preserves `~/.zshrc.local` and `~/.zshrc.work`.
+## Your settings and backups
 
-## Desktop and trusted-workflow utilities
+Configs are copied, so you can move or delete the clone. Identical files are skipped on reruns. Existing files and symlinks are backed up under `${XDG_STATE_HOME:-~/.local/state}/linux-config/backups/`; each run prints its backup location. The backup mirrors absolute paths, e.g. `home/you/.zshrc`. Copy a saved file back to its original path to restore it. If a directory occupies a file destination, setup stops and asks you to move it aside.
 
-Desktop setup installs Kitty via apt and deploys its config/session/launcher plus per-file editor settings. It deliberately does **not** change login shell, default terminal, or autostart. Review and intentionally run `extras/desktop-preferences.sh` for those changes. Editor extension installation is also manual.
+Put machine-specific shell settings in `~/.zshrc.local` or `~/.zshrc.work`; both are loaded and left untouched. Git identity, credentials, existing `core.excludesFile`, login shell, desktop defaults and services are left alone. The Git ignore file uses Git's standard XDG path; an explicit `core.excludesFile` takes precedence.
 
-`appimages/` and `tarapps/` retain their existing setup commands and all `tar-install`, `tar-update`, and `tar-uninstall` abilities. They are excluded from every profile because they are **intentional trusted-workflow utilities**: they execute/extract user-supplied application payloads and may manage desktop files or `/opt`. Review their dedicated READMEs before use.
+To update, run `git -C ~/my-linux-configs pull --ff-only` and rerun the installer with your chosen flags. Local edits to managed files are backed up and replaced. Package installs are not undone if a later config copy fails; completed copies can be restored from the printed backup.
 
-Legacy component scripts, broad permission repair, destructive backup tests, authentication helpers, post-setup mutation, and the old `install.sh` implementation remain for migration/history but are not used by normal setup. `install.sh` now warns and delegates to `setup.sh`.
+The older profile/module installers, app archive managers, repair scripts and pinned runtimes have been removed. An existing installation's downloaded tools remain on disk; this installer does not uninstall them. Move any version-manager initialization you still need into `~/.zshrc.local`.
 
-## Validation
+## Check changes
 
-Run `tests/run.sh` for Bash syntax, optional ShellCheck, exact profile validation, plan no-write, symlink conflict/idempotency/rollback, and doctor failure semantics. `tests/container-smoke.sh` documents the Ubuntu/Debian container smoke entry point. Tests do not perform destructive host installation.
+`bash tests/run.sh` checks syntax and exercises config installs, backups, reruns and failures in temporary directories. It never installs host packages.

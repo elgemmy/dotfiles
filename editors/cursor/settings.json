@@ -6,8 +6,6 @@
     "workbench.editor.showTabs": "multiple",
     "workbench.editor.pinnedTabSizing": "shrink",
     "workbench.editor.tabSizing": "shrink",
-
-    // Editor ergonomics (ported from VSCode profile)
     "editor.fontFamily": "Jetbrains Mono, Fira Code, monospace",
     "editor.fontLigatures": true,
     "editor.fontWeight": "bold",
@@ -24,8 +22,6 @@
     "editor.padding.top": 8,
     "editor.padding.bottom": 0,
     "editor.inlineSuggest.enabled": true,
-
-    // Save/format flow
     "files.autoSave": "afterDelay",
     "editor.formatOnSave": true,
     "editor.formatOnPaste": true,
@@ -72,8 +68,6 @@
     ],
     "javascript.format.enable": false,
     "typescript.format.enable": false,
-
-    // Vim core (ported)
     "vim.leader": "<Space>",
     "vim.useSystemClipboard": true,
     "vim.highlightedyank.enable": true,
@@ -165,8 +159,6 @@
         { "before": ["<"], "commands": ["editor.action.outdentLines"], "after": ["g", "v"] },
         { "before": ["p"], "after": ["\"", "_", "d", "P"] },
     ],
-
-    // Cursor-specific
     "cursor.composer.shouldAllowCustomModes": true,
     "cursor.enable_git_worktrees_setting": true,
     "cursor.agent_layout_browser_beta_setting": true,

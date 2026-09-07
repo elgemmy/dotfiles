@@ -7,9 +7,6 @@
     "workbench.editor.pinnedTabSizing": "shrink",
     "workbench.editor.tabSizing": "shrink",
     "window.titleBarStyle": "custom",
-    // ╔══════════════════════════════════════════════════════════════════════════╗
-    // ║  2. EDITOR — Typography, display, behavior                            ║
-    // ╚══════════════════════════════════════════════════════════════════════════╝
     "editor.fontFamily": "JetBrains Mono, Fira Code,  monospace",
     "editor.fontLigatures": true,
     "editor.lineNumbers": "relative",
@@ -25,9 +22,6 @@
     "editor.padding.top": 8,
     "editor.padding.bottom": 0,
     "editor.inlineSuggest.enabled": true,
-    // ╔══════════════════════════════════════════════════════════════════════════╗
-    // ║  3. EDITOR — Save, format, code actions                               ║
-    // ╚══════════════════════════════════════════════════════════════════════════╝
     "files.autoSave": "afterDelay",
     "editor.formatOnSave": true,
     "editor.formatOnPaste": true,
@@ -35,9 +29,6 @@
         "source.fixAll.eslint": "explicit",
         "source.organizeImports": "explicit",
     },
-    // ╔══════════════════════════════════════════════════════════════════════════╗
-    // ║  4. DEFAULT FORMATTERS — per language                                 ║
-    // ╚══════════════════════════════════════════════════════════════════════════╝
     "editor.defaultFormatter": "esbenp.prettier-vscode",
     "[javascript]": {
         "editor.defaultFormatter": "dbaeumer.vscode-eslint",
@@ -69,17 +60,11 @@
     "[python]": {
         "editor.formatOnType": true,
     },
-    // ╔══════════════════════════════════════════════════════════════════════════╗
-    // ║  5. PRETTIER                                                           ║
-    // ╚══════════════════════════════════════════════════════════════════════════╝
     "prettier.printWidth": 100,
     "prettier.tabWidth": 4,
     "prettier.singleAttributePerLine": true,
     "prettier.jsxSingleQuote": true,
     "prettier.useEditorConfig": false,
-    // ╔══════════════════════════════════════════════════════════════════════════╗
-    // ║  6. ESLINT                                                             ║
-    // ╚══════════════════════════════════════════════════════════════════════════╝
     "eslint.validate": [
         "javascript",
         "javascriptreact",
@@ -89,9 +74,6 @@
     "eslint.codeActionsOnSave.rules": null,
     "js.format.enable": false,
     "ts.format.enable": false,
-    // ╔══════════════════════════════════════════════════════════════════════════╗
-    // ║  7. VIM — Core settings                                               ║
-    // ╚══════════════════════════════════════════════════════════════════════════╝
     "vim.leader": "<Space>",
     "vim.useSystemClipboard": true,
     "vim.smartRelativeLine": true,
@@ -100,14 +82,12 @@
     "vim.highlightedyank.enable": true,
     "vim.highlightedyank.color": "rgba(255, 200, 50, 0.3)",
     "vim.highlightedyank.duration": 200,
-    // Cursor styles per mode — visual feedback for current mode
     "vim.cursorStylePerMode.normal": "block",
     "vim.cursorStylePerMode.insert": "underline",
     "vim.cursorStylePerMode.replace": "block-outline",
     "vim.cursorStylePerMode.visual": "block-outline",
     "vim.cursorStylePerMode.visualblock": "block-outline",
     "vim.cursorStylePerMode.visualline": "block-outline",
-    // Keys passed through to VSCode (not intercepted by vim)
     "vim.handleKeys": {
         "<C-p>": false,
         "<C-f>": false,
@@ -120,9 +100,6 @@
         "<C-j>": false,
         "<C-e>": false,
     },
-    // ╔══════════════════════════════════════════════════════════════════════════╗
-    // ║  8. VIM — Insert mode bindings                                        ║
-    // ╚══════════════════════════════════════════════════════════════════════════╝
     "vim.insertModeKeyBindings": [
         {
             "before": [
@@ -146,11 +123,7 @@
             ],
         },
     ],
-    // ╔══════════════════════════════════════════════════════════════════════════╗
-    // ║  9. VIM — Normal mode bindings (leader + go-to + code actions)        ║
-    // ╚══════════════════════════════════════════════════════════════════════════╝
     "vim.normalModeKeyBindingsNonRecursive": [
-        // ── File ─────────────────────────────────────────────────────────────
         {
             "before": [
                 "<leader>",
@@ -178,7 +151,6 @@
                 "workbench.action.closeAllEditors"
             ]
         },
-        // ── Find (f) ────────────────────────────────────────────────────────
         {
             "before": [
                 "<leader>",
@@ -239,7 +211,6 @@
                 "workbench.action.showAllSymbols"
             ]
         },
-        // ── Go-to (g) ───────────────────────────────────────────────────────
         {
             "before": [
                 "g",
@@ -267,7 +238,6 @@
                 "editor.action.goToTypeDefinition"
             ]
         },
-        // ── Code actions (c) ────────────────────────────────────────────────
         {
             "before": [
                 "<leader>",
@@ -308,7 +278,6 @@
                 "editor.action.organizeImports"
             ]
         },
-        // ── Git (g) ─────────────────────────────────────────────────────────
         {
             "before": [
                 "<leader>",
@@ -339,7 +308,6 @@
                 "git.openChange"
             ]
         },
-        // ── Panels & UI ─────────────────────────────────────────────────────
         {
             "before": [
                 "<leader>",
@@ -376,7 +344,6 @@
                 "workbench.action.showCommands"
             ]
         },
-        // ── Diagnostics ─────────────────────────────────────────────────────
         {
             "before": [
                 "<leader>",
@@ -395,7 +362,6 @@
                 "editor.action.showHover"
             ]
         },
-        // ── Misc ────────────────────────────────────────────────────────────
         {
             "before": [
                 "<leader>",
@@ -424,9 +390,6 @@
             ]
         },
     ],
-    // ╔══════════════════════════════════════════════════════════════════════════╗
-    // ║  10. VIM — Visual mode bindings                                       ║
-    // ╚══════════════════════════════════════════════════════════════════════════╝
     "vim.visualModeKeyBindingsNonRecursive": [
         {
             "before": [
@@ -489,9 +452,6 @@
             ]
         },
     ],
-    // ╔══════════════════════════════════════════════════════════════════════════╗
-    // ║  11. GIT                                                               ║
-    // ╚══════════════════════════════════════════════════════════════════════════╝
     "git.blame.editorDecoration.enabled": true,
     "git.blame.ignoreWhitespace": true,
     "git-autoconfig.configList": [
@@ -503,9 +463,6 @@
     "gitlens.ai.model": "vscode",
     "gitlens.ai.vscode.model": "copilot:gpt-4.1",
     "gitlens.rebaseEditor.openOnPausedRebase": false,
-    // ╔══════════════════════════════════════════════════════════════════════════╗
-    // ║  12. GITHUB COPILOT                                                    ║
-    // ╚══════════════════════════════════════════════════════════════════════════╝
     "github.copilot.editor.enableAutoCompletions": true,
     "github.copilot.nextEditSuggestions.enabled": false,
     "github.copilot.enable": {
@@ -546,14 +503,8 @@
     "chat.mcp.gallery.enabled": true,
     "chat.useAgentSkills": true,
     "chatgpt.followUpQueueMode": "steer",
-    // ╔══════════════════════════════════════════════════════════════════════════╗
-    // ║  13. CLAUDE CODE                                                       ║
-    // ╚══════════════════════════════════════════════════════════════════════════╝
     "claudeCode.preferredLocation": "panel",
     "claudeCode.selectedModel": "default",
-    // ╔══════════════════════════════════════════════════════════════════════════╗
-    // ║  14. OTHER AI EXTENSIONS (Roo-Cline, Kilo-Code, Gemini)               ║
-    // ╚══════════════════════════════════════════════════════════════════════════╝
     "roo-cline.allowedCommands": [
         "git log",
         "git diff",
@@ -570,23 +521,11 @@
     "kilo-code.deniedCommands": [],
     "geminicodeassist.project": "glowing-sublime-d5n9j",
     "geminicodeassist.outlines.automaticOutlineGeneration": true,
-    // ╔══════════════════════════════════════════════════════════════════════════╗
-    // ║  15. PYTHON                                                            ║
-    // ╚══════════════════════════════════════════════════════════════════════════╝
     "python.analysis.typeCheckingMode": "standard",
-    // ╔══════════════════════════════════════════════════════════════════════════╗
-    // ║  16. SVELTE                                                            ║
-    // ╚══════════════════════════════════════════════════════════════════════════╝
     "svelte.enable-ts-plugin": true,
-    // ╔══════════════════════════════════════════════════════════════════════════╗
-    // ║  17. FILE ASSOCIATIONS                                                 ║
-    // ╚══════════════════════════════════════════════════════════════════════════╝
     "files.associations": {
         "*.xml": "xml",
     },
-    // ╔══════════════════════════════════════════════════════════════════════════╗
-    // ║  18. CODE RUNNER                                                       ║
-    // ╚══════════════════════════════════════════════════════════════════════════╝
     "code-runner.saveFileBeforeRun": true,
     "code-runner.saveAllFilesBeforeRun": true,
     "code-runner.runInTerminal": true,
@@ -676,9 +615,6 @@
         ".ring": "ring",
         ".sml": "cd $dir && sml $fileName",
     },
-    // ╔══════════════════════════════════════════════════════════════════════════╗
-    // ║  19. MISC EXTENSIONS                                                   ║
-    // ╚══════════════════════════════════════════════════════════════════════════╝
     "liveServer.settings.donotShowInfoMsg": true,
     "reactSnippets.settings.prettierEnabled": true,
     "hediet.vscode-drawio.resizeImages": null,
