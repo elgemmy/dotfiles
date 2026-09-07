@@ -1,46 +1,5 @@
-[[ -o interactive ]] || return
-
-# Keep personal additions and installed language managers in ~/.zshrc.local.
-typeset -U path
-path=("$HOME/.local/bin" "$HOME/bin" $path)
-export EDITOR=vim VISUAL=vim
-HISTFILE="$HOME/.zsh_history"
-HISTSIZE=20000
-SAVEHIST=20000
-setopt APPEND_HISTORY SHARE_HISTORY HIST_IGNORE_DUPS HIST_IGNORE_SPACE AUTO_CD
-bindkey -v
-KEYTIMEOUT=1
-bindkey '^R' history-incremental-search-backward
-bindkey '^?' backward-delete-char
-
-autoload -Uz compinit
-compinit
-zstyle ':completion:*' menu select
-zstyle ':completion:*' matcher-list 'm:{a-z}={A-Z}'
-PROMPT='%F{cyan}%n@%m%f %F{blue}%~%f %# '
-
-alias ll='ls -lah'
-alias la='ls -A'
-alias ..='cd ..'
-alias ...='cd ../..'
-alias v=vim
-alias gs='git status -sb'
-alias ga='git add'
-alias gc='git commit'
-alias gd='git diff'
-alias gl='git log --oneline -15'
-alias gp='git push'
-alias gco='git checkout'
-alias py=python3
-alias serve='python3 -m http.server'
-mkcd() { mkdir -p -- "$1" && cd -- "$1"; }
-
-# Debian names these binaries differently; leave standard tools unchanged.
-(( $+commands[bat] )) || { (( $+commands[batcat] )) && alias bat=batcat; }
-(( $+commands[fd] )) || { (( $+commands[fdfind] )) && alias fd=fdfind; }
-
-[[ ! -r /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh ]] || source /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh
-[[ ! -r "$HOME/.zshrc.local" ]] || source "$HOME/.zshrc.local"
-[[ ! -r "$HOME/.zshrc.work" ]] || source "$HOME/.zshrc.work"
-# Load highlighting after widgets and personal customizations.
-[[ ! -r /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh ]] || source /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
+# Small loader: optional integrations belong in modules and machine files.
+typeset -g ZDOT_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}/zsh"
+[[ -r "$ZDOT_CONFIG_HOME/modules/main.zsh" ]] && source "$ZDOT_CONFIG_HOME/modules/main.zsh"
+[[ -r "$HOME/.zshrc.local" ]] && source "$HOME/.zshrc.local"
+[[ -r "$HOME/.zshrc.work" ]] && source "$HOME/.zshrc.work"

@@ -1,45 +1,49 @@
-# Ubuntu / Debian dotfiles
+# My Ubuntu / Debian setup
 
-My everyday terminal setup: Zsh with Vim keys, completion, suggestions and highlighting; Vim; Git shortcuts; and CLI development tools. Ubuntu and Debian only.
+My personal Zsh, Vim, Kitty and editor configuration, development runtimes, and custom AppImage/tarball utilities. Ubuntu/Debian on x86_64.
 
 ## Install
 
-Run as your normal user on an existing Ubuntu/Debian system with `sudo` access:
+Run as your normal user with sudo access:
 
 ```bash
-sudo apt-get update && sudo apt-get install -y git && git clone https://github.com/elgemmy/my-linux-configs.git ~/my-linux-configs && bash ~/my-linux-configs/install.sh
+sudo apt-get update && sudo apt-get install -y git && git clone https://github.com/elgemmy/my-linux-configs.git "$HOME/my-linux-configs" && bash "$HOME/my-linux-configs/install.sh"
 ```
 
-This installs distro packages for Git, Zsh, Vim, tmux, curl, build tools, jq, ripgrep, fd, bat, fzf, tig, Python/venv/pipx and Node/npm. Packages stay updated through apt. No source builds, plugin manager, or downloaded runtime installers.
+The default is the complete desktop setup. Existing config conflicts are backed up before linking the saved files. Keep the clone in place: the links point into it.
 
-Run `zsh` to try it. To use it for future logins: `chsh -s "$(command -v zsh)"`, then log out and back in.
-
-## Options
-
-From the cloned repo (flags can be combined):
-
-| Command | Effect |
+| What | Installed through |
 | --- | --- |
-| `bash install.sh` | Install CLI tools and shell/Vim/Git ignore configs |
-| `bash install.sh --desktop` | Also install Kitty and fonts, and copy Kitty settings |
-| `bash install.sh --editors` | Also copy saved VS Code, Cursor and Zed settings/keybindings |
-| `bash install.sh --config-only` | Copy configs without package installation |
-| `bash install.sh --dry-run` | Preview packages and file destinations |
+| Node | NVM, using the version in `versions.conf` |
+| Rust | rustup, using the toolchain in `versions.conf` |
+| Zsh prompt and plugins | Starship, Oh My Zsh and the saved plugin revisions |
+| Kitty | Its official upstream binary installer, not apt |
+| CLI tools, Python/venv/pipx and fonts | apt |
+| AppImage and tarball managers | Your custom `appimage-*` and `tar-*` commands |
+| Zsh, Vim, Kitty sessions, VS Code, Cursor, Zed | Your saved configurations and keybindings |
 
-Editor applications and extensions are separate; saved extension lists are in `editors/`. Editor settings replace the corresponding files after backup, so opt in when you want this whole preset.
+Your shell aliases, helpers, welcome screen, local/work overrides and Kitty daily session remain part of the setup. Editor applications/extensions and login-shell/default-terminal/autostart changes keep their existing separate commands; see `editors/` and `extras/desktop-preferences.sh`.
 
-Need another language? `sudo apt-get install rustc cargo golang-go default-jdk`. Versions come from your distro; add your preferred version manager yourself if a project needs something newer.
+## Common commands
 
-## Your settings and backups
+From the clone:
 
-Configs are copied, so you can move or delete the clone. Identical files are skipped on reruns. Existing files and symlinks are backed up under `${XDG_STATE_HOME:-~/.local/state}/linux-config/backups/`; each run prints its backup location. The backup mirrors absolute paths, e.g. `home/you/.zshrc`. Copy a saved file back to its original path to restore it. If a directory occupies a file destination, setup stops and asks you to move it aside.
+```bash
+bash install.sh --plan                 # preview; no changes
+bash install.sh --config-only          # link configs/utilities; skip packages/downloads
+bash install.sh --profile developer    # shell, Git, Vim, Node, Rust, Python, app utilities
+bash install.sh --profile minimal      # shell, Git, Vim and app utilities
+bash doctor.sh                        # read-only installation checks
+```
 
-Put machine-specific shell settings in `~/.zshrc.local` or `~/.zshrc.work`; both are loaded and left untouched. Git identity, credentials, existing `core.excludesFile`, login shell, desktop defaults and services are left alone. The Git ignore file uses Git's standard XDG path; an explicit `core.excludesFile` takes precedence.
+Install/update/remove applications with `appimage-install`, `appimage-update`, `appimage-uninstall`, `tar-install`, `tar-update` and `tar-uninstall`. Their existing arguments and behavior are preserved; examples are in [appimages/README.md](appimages/README.md) and [tarapps/README.md](tarapps/README.md). These commands install the application files you supply.
 
-To update, run `git -C ~/my-linux-configs pull --ff-only` and rerun the installer with your chosen flags. Local edits to managed files are backed up and replaced. Package installs are not undone if a later config copy fails; completed copies can be restored from the printed backup.
+## Updates and recovery
 
-The older profile/module installers, app archive managers, repair scripts and pinned runtimes have been removed. An existing installation's downloaded tools remain on disk; this installer does not uninstall them. Move any version-manager initialization you still need into `~/.zshrc.local`.
+Run `git pull --ff-only` and `bash install.sh` to apply repo updates. Runtime versions/checksums remain in `versions.conf`; they are the existing saved versions, not a claim to be the newest release. NVM and rustup retain their normal version-switching/update commands. To update the upstream Kitty binary explicitly: `bash modules/kitty.sh update` ([upstream installer](https://sw.kovidgoyal.net/kitty/binary/)).
 
-## Check changes
+Keep machine-specific shell settings in `~/.zshrc.local` and `~/.zshrc.work`. Backups and manifests are printed when conflicts are moved, under `${XDG_STATE_HOME:-~/.local/state}/linux-config/backups/`. Remove the setup-managed replacement, then run `tools/restore-config-backup <backup-directory>` to restore saved conflicts. Config deployment rolls back on failure; package/runtime installations are separate.
 
-`bash tests/run.sh` checks syntax and exercises config installs, backups, reruns and failures in temporary directories. It never installs host packages.
+Component scripts and reference guides remain available. The command above is the normal setup path; you do not need to run each component installer.
+
+Validation: `bash tests/run.sh` tests deployment/backups and plans without installing host packages. Fresh-machine GUI and upstream-download installation still need a native machine test.
