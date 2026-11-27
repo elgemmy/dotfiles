@@ -1,55 +1,86 @@
-# Ubuntu/Debian workstation bootstrap
+# `dotfiles` — Modular Multi-Distro Linux Configuration
 
-The supported path is a straightforward Bash bootstrap for **Ubuntu (primary)** and Debian on amd64/x86_64. Run it from any directory; it refuses root. `setup.sh` mutates the machine, while `doctor.sh` is strictly read-only (no sudo, writes, or network).
+A single-source-of-truth dotfiles and workstation bootstrap repository for Linux, built around a transactional manifest deployment engine (`symlink` + `seed`), data-driven per-distro package adapters, and agent-readable runbooks.
 
-```bash
-./setup.sh --profile developer --plan       # local plan; no writes/sudo/downloads/logs
-./setup.sh --profile developer
-./setup.sh --profile minimal --non-interactive
-./doctor.sh --profile developer
-```
-
-`--non-interactive` requires an explicit profile and never reads stdin. There is no `--only` or `--check` mode.
-
-## Fully expanded profiles
-
-* `minimal`: `core shell git vim`
-* `developer`: `core shell git vim python node rust`
-* `desktop`: `core shell git vim python node rust fonts kitty editors`
-
-Go and Java are intentional extras, never profile dependencies:
+## Quickstart
 
 ```bash
-./extras/install.sh             # interactive selection
-./extras/install.sh go java     # explicit
+# 1. Always preview first (read-only: zero sudo, writes, or downloads)
+./dotfiles.sh plan --profile developer
+
+# 2. Apply a profile (installs native packages, pinned runtimes, then deploys configs atomically)
+./dotfiles.sh apply --profile developer
+
+# 3. Deploy configuration files only (no sudo, no package managers)
+./dotfiles.sh apply --profile desktop-niri --config-only
+./dotfiles.sh apply --module kitty --module ghostty --config-only
+
+# 4. Install or preview a single software module
+./installers/install-software.sh ghostty --plan
+./installers/install-software.sh handy --config-only
+
+# 5. Audit drift, Noctalia state shadowing, and runtime health (read-only)
+./dotfiles.sh check
+./dotfiles.sh doctor
 ```
 
-Go uses the distribution `golang-go`; Java installs exactly the distribution `default-jdk` and reports a `JAVA_HOME` dynamically derived from the selected `java`. Apt packages are intentionally unpinned. Node, Rust, Starship, Oh My Zsh, and its custom plugins use the revisions or checksums recorded in `versions.conf`; upstream release publishers remain an explicit trust boundary.
+## Supported Distributions
 
-## Package and configuration policy
+| Distro | Adapter | Status | Notes |
+|---|---|---|---|
+| **Ubuntu / Debian** (`deb`) | `installers/deb/_adapter.sh` (`apt`/`dpkg`) | **`verified-live`** | Primary target (verified on Ubuntu 26.04 + Niri + Noctalia) |
+| **Void Linux** (`void`) | `installers/void/_adapter.sh` (`xbps`) | `experimental` | XBPS packages, runit Niri overlay, glibc guard for upstream binaries |
+| **Arch Linux** (`arch`) | `installers/arch/_adapter.sh` (`pacman`) | `experimental` | Full sync (`pacman -Syu --needed`), native package lists |
+| **Fedora** (`fedora`) | `installers/fedora/_adapter.sh` (`dnf`/`rpm`) | `experimental` | Traditional Fedora (`dnf`); Atomic/ostree supports `--config-only` |
 
-All profile package requirements are collected first. Installed packages are queried without sudo. If anything is missing, setup performs one `apt-get update`, verifies every candidate, then one fatal `apt-get install` transaction. If complete, apt is not called. Python is distro Python plus `venv`, pip and pipx—never `pip --user` or `--break-system-packages`. Common CLI tools come from apt; `batcat`/`fdfind` compatibility names are placed in `~/.local/bin` without Cargo builds.
+## Profiles
 
-Configuration deployment uses explicit **per-file symlinks** from the home directory into this repository. Keep the clone in a stable location: moving or deleting it breaks managed configuration until setup is rerun from the new path. Correct links are no-ops. Every conflicting file, directory, or link in one run is moved into one timestamped `$XDG_STATE_HOME/linux-config/backups/` tree, preserving its absolute-path-relative layout; `manifest.tsv` records backup/link operations. A deployment error rolls back links changed in that phase. This is transactional only for config deployment: apt changes and user changes after a successful prior run are outside recovery. Shared editor directories are never wholesale linked.
+- **`minimal`**: `core zsh git vim`
+- **`developer`**: `core zsh git vim python node rust`
+- **`desktop-niri`**: `core zsh git vim python node rust fonts kitty ghostty editors noctalia niri`
+- **`desktop-gnome`**: `core zsh git vim python node rust fonts kitty ghostty editors gnome`
 
-To recover a preserved conflict, first review the manifest and current target, remove the setup-managed replacement, then run `tools/restore-config-backup <backup-directory>`. The recovery tool refuses to overwrite an existing target.
+Optional extras (excluded from profiles by default):
+- `java`, `go`, `handy`, `hex` via `./installers/install-software.sh <name>`
+- `installers/shared/appimages/` and `installers/shared/tarapps/` (opt-in trusted-workflow utilities for AppImages and `/opt` tarballs)
 
-Git setup owns only the XDG global ignore file. It never changes identity, credentials, SSH, or `gh`; doctor warns when identity is missing. Editor settings, keybindings, and extension lists remain under `editors/`. Setup deploys each config file but never installs extensions. Install desired IDs manually, for example:
+## Architecture Overview
 
-```bash
-xargs -n1 code --install-extension < editors/vscode/extensions.txt
+```text
+dotfiles/
+├── dotfiles.sh          # Primary CLI: plan | apply | check | doctor | restore | status
+├── versions.conf        # Pinned upstream commits & SHA256 hashes (OMZ, Starship, NVM/Node, Rust)
+├── lib/                 # common.sh, deploy.sh, download.sh, pkg.sh
+├── configs/             # Distro-agnostic single source of truth + configs/manifest.tsv
+├── desktops/            # Niri (shared + distro overlays + Display Desk stub), GNOME, Hyprland ref
+├── installers/          # Generic dispatcher, shared pinned tools, per-distro adapters & packages
+├── profiles/            # Composable module bundles
+├── guides/              # Human & agent runbooks (Handy, Hex, Noctalia, Display Desk, CLI, Java)
+├── tools/               # restore-config-backup, secret-scan.sh, noctalia-status.py, editor-diff.py
+└── tests/               # Offline verification suite & container smoke runner
 ```
 
-The Zsh config is a small loader plus a managed feature module. Existing aliases and productivity functions are preserved, while optional Kitty, Bitwarden, Java, NVM, Starship, eza, bat, fd, and rg behavior activates only when available. It does not force `TERM`, `LANG`, or `LC_ALL`, and preserves `~/.zshrc.local` and `~/.zshrc.work`.
+## Safety, Drift Detection & Rollback
 
-## Desktop and trusted-workflow utilities
+- **Two deployment modes only (`lib/deploy.sh`)**:
+  - `symlink`: explicit per-file symlinks from `$HOME` into this clone (no directory folding; unmanaged sibling files are never touched).
+  - `seed`: copy-if-missing for host-owned or app-mutated files (`~/.gitconfig`, `~/.zshrc.local`, `~/.config/niri/config.kdl`, editor `settings.json`).
+- **Atomic conflict backups & persistent manifests**: Every `apply` that modifies files writes a timestamped manifest to `$XDG_STATE_HOME/dotfiles/deployments/<timestamp>/manifest.tsv` recording absolute link targets, seed checksums, and conflict backups. Mid-run errors roll back automatically.
+- **Safe undo**:
+  ```bash
+  ./dotfiles.sh restore --dry-run <deployment-dir>
+  ./dotfiles.sh restore <deployment-dir>
+  ```
+  `tools/restore-config-backup` replays the manifest in reverse, verifying symlink targets and seed checksums so post-deploy user edits are preserved rather than clobbered.
+- **Noctalia & Editors**:
+  - Noctalia uses a 2-layer stack (`~/.config/noctalia/10-dotfiles.toml` base + machine-local `~/.local/state/noctalia/settings.toml`). Audit overrides with `tools/noctalia-status.py` and optionally clean identical redundant keys with `tools/noctalia-prune-state.py --dry-run`.
+  - Compare curated portable editor settings against live VS Code / Cursor / Zed configs with `tools/editor-diff.py`.
+- **Public-repo secret & PII gate**: Always run `./tools/secret-scan.sh` and `./tests/run.sh` before committing or pushing. Host-specific deny patterns can be added to the untracked `~/.config/dotfiles/secret-scan.local.regex` (`chmod 600`).
 
-Desktop setup installs Kitty via apt and deploys its config/session/launcher plus per-file editor settings. It deliberately does **not** change login shell, default terminal, or autostart. Review and intentionally run `extras/desktop-preferences.sh` for those changes. Editor extension installation is also manual.
+## Attribution & Harvested Distro Snapshots
 
-`appimages/` and `tarapps/` retain their existing setup commands and all `tar-install`, `tar-update`, and `tar-uninstall` abilities. They are excluded from every profile because they are **intentional trusted-workflow utilities**: they execute/extract user-supplied application payloads and may manage desktop files or `/opt`. Review their dedicated READMEs before use.
-
-Legacy component scripts, broad permission repair, destructive backup tests, authentication helpers, post-setup mutation, and the old `install.sh` implementation remain for migration/history but are not used by normal setup. `install.sh` now warns and delegates to `setup.sh`.
-
-## Validation
-
-Run `tests/run.sh` for Bash syntax, optional ShellCheck, exact profile validation, plan no-write, symlink conflict/idempotency/rollback, and doctor failure semantics. `tests/container-smoke.sh` documents the Ubuntu/Debian container smoke entry point. Tests do not perform destructive host installation.
+This repository evolved from `elgemmy/my-linux-configs` (`pre-revamp-backup`) and incorporates clean, reviewed snapshots (no private git history merged) harvested from:
+- `elgemmy/void-linux-niri-backup` (`main` Niri overlay + PR #2 XBPS setup, `298136023d0ef8708f19fa9d2124f0f590c9c57c`)
+- `elgemmy/dotfiles-arch` (PR #1 Arch setup, `fb36e8912869b800176ec9fb077b7d30157ca032`)
+- `elgemmy/dotfiled-fedora` (PR #1 Fedora setup, `392600b4c0507c0b9c09c55745ff1f5f29fc708f`)
+- `elgemmy/zed-config-backup` (reviewed Zed `keymap.json` and sanitized `tasks.json`)

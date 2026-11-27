@@ -1,0 +1,3 @@
+ttf-fira-code
+ttf-jetbrains-mono
+fontconfig

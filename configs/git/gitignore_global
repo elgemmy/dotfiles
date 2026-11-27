@@ -1,0 +1,5 @@
+# IDE files
+/.idea/
+
+# Local AI agent settings
+**/.claude/settings.local.json

@@ -1,0 +1,30 @@
+[
+  {
+    "context": "Editor && vim_mode == insert",
+    "bindings": {
+      "j j": "vim::NormalBefore"
+    }
+  },
+  {
+    "context": "Workspace",
+    "bindings": {
+      "ctrl-space": [
+        "task::Spawn",
+        {
+          "task_name": "C++: Build & Run (c++20)"
+        }
+      ]
+    }
+  },
+  {
+    "context": "Editor",
+    "bindings": {
+      "ctrl-space": [
+        "task::Spawn",
+        {
+          "task_name": "C++: Build & Run (c++20)"
+        }
+      ]
+    }
+  }
+]

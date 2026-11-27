@@ -1,0 +1,12 @@
+# [status: experimental] Arch Linux Niri packages
+# Note: install Noctalia separately via AUR or upstream release if not in official repos.
+niri
+fuzzel
+pipewire
+wireplumber
+brightnessctl
+playerctl
+wl-clipboard
+xdg-desktop-portal
+xdg-desktop-portal-gnome
+polkit-gnome

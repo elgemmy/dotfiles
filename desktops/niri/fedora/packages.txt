@@ -1,0 +1,12 @@
+# [status: experimental] Fedora Niri packages
+# Note: enable upstream COPR or package repos for Noctalia (and Niri if needed on older releases).
+niri
+fuzzel
+pipewire
+wireplumber
+brightnessctl
+playerctl
+wl-clipboard
+xdg-desktop-portal
+xdg-desktop-portal-gnome
+xfce-polkit

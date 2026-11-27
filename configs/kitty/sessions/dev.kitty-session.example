@@ -1,0 +1,27 @@
+# Generic Kitty development session template.
+# Seeded to $XDG_CONFIG_HOME/kitty/sessions/dev.kitty-session on first deploy.
+# Customize tabs and working directories for your local projects.
+
+new_tab Terminal
+layout fat
+cd ~
+launch
+
+new_tab Projects
+layout splits
+cd ~/Projects
+launch
+launch --location=vsplit
+
+new_tab Agents
+layout splits
+cd ~/Projects
+launch
+launch --location=vsplit
+
+new_tab Editor
+layout grid
+cd ~/Projects
+launch
+
+focus_tab 0

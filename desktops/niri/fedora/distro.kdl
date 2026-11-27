@@ -1,0 +1,8 @@
+// [status: experimental] Fedora Niri overlay
+// PipeWire and WirePlumber run via systemd user units on Fedora.
+
+spawn-at-startup "/usr/libexec/xfce-polkit"
+
+binds {
+    Mod+A hotkey-overlay-title="Open ChatGPT" { spawn "firefox" "https://chatgpt.com"; }
+}

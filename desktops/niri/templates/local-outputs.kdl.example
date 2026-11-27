@@ -1,0 +1,24 @@
+// Host-local fallback outputs and GPU debug configuration (untracked).
+// Copy to ~/.config/niri/local-outputs.kdl and adjust for this machine.
+// Loaded BEFORE shared.kdl because Niri's first matching `output` block wins.
+// If Display Desk is active, its line-1 include takes precedence over these fallbacks.
+// Find output names and modes with: niri msg outputs
+
+/-output "DP-1" {
+    mode "2560x1440@60.000"
+    scale 1
+    transform "normal"
+    position x=0 y=0
+}
+
+/-output "eDP-1" {
+    mode "1920x1080@60"
+    scale 1.25
+    transform "normal"
+    position x=320 y=1440
+}
+
+// Optional GPU device override for multi-GPU hosts (check /dev/dri/renderD*):
+/-debug {
+    render-drm-device "/dev/dri/renderD128"
+}

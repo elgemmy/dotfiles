@@ -1,0 +1,8 @@
+// [status: verified-live] Debian / Ubuntu Niri overlay
+// PipeWire and WirePlumber are managed by systemd user units on Debian/Ubuntu.
+
+spawn-at-startup "/usr/libexec/xfce-polkit"
+
+binds {
+    Mod+A hotkey-overlay-title="Open ChatGPT" { spawn "chatgpt"; }
+}

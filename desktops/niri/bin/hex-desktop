@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+"""Run Hex with the paste shortcut appropriate for the focused Niri window."""
+import json
+import shutil
+import subprocess
+import sys
+
+TERMINAL_APP_IDS = {"kitty", "kdev", "ghostty", "com.mitchellh.ghostty"}
+
+
+def resolve_bin(name: str, fallback: str) -> str:
+    return shutil.which(name) or fallback
+
+
+def run(*args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(args, check=True, capture_output=True, text=True, timeout=8)
+
+
+def main() -> int:
+    if sys.argv[1:] not in (["dictation", "toggle"], ["paste-last"]):
+        sys.exit("Usage: hex-desktop dictation toggle | paste-last")
+
+    niri_bin = resolve_bin("niri", "/usr/bin/niri")
+    hex_bin = resolve_bin("hex", "/usr/bin/hex")
+
+    try:
+        focused = json.loads(run(niri_bin, "msg", "--json", "focused-window").stdout)
+        app_id = ((focused or {}).get("app_id") or "").lower()
+        terminal = app_id in TERMINAL_APP_IDS
+        settings = json.loads(
+            run(hex_bin, "settings", "get", "paste_with_shift", "--json").stdout
+        )
+        current = settings["settings"][0]["value"]
+        if current != terminal:
+            run(
+                hex_bin,
+                "settings",
+                "set",
+                "paste_with_shift",
+                "on" if terminal else "off",
+                "--json",
+            )
+        result = run(hex_bin, *sys.argv[1:])
+        print(result.stdout, end="")
+        return 0
+    except (subprocess.SubprocessError, OSError, ValueError, KeyError, IndexError) as error:
+        print(f"Hex desktop shortcut failed: {error}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

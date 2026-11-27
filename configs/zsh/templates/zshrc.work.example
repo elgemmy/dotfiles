@@ -1,0 +1,6 @@
+# ~/.zshrc.work
+# Optional work-specific functions, aliases, and environment variables.
+# Keep this file strictly host-local and NEVER commit employer paths or secrets.
+#
+# Example:
+# [[ -r "$HOME/Projects/work-scripts/shell.zsh" ]] && source "$HOME/Projects/work-scripts/shell.zsh"

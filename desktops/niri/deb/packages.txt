@@ -1,0 +1,14 @@
+# [status: verified-live] Debian/Ubuntu Niri + Noctalia packages
+# Requires ppa:avengemedia/danklinux (niri) and https://pkg.noctalia.dev/deb/ (noctalia*)
+niri
+noctalia
+noctalia-data
+fonts-noctalia-tabler
+xfce-polkit
+fuzzel
+wireplumber
+brightnessctl
+playerctl
+wl-clipboard
+xdg-desktop-portal
+xdg-desktop-portal-gnome

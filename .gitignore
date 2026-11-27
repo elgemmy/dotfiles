@@ -1,0 +1,25 @@
+# Secrets and local private overrides (NEVER commit)
+secrets.env
+.env
+.env.*
+!.env.example
+!.env.template
+*.pem
+*.key
+credentials.json
+notification_history.enc
+*.local.regex
+
+# Editor swap, backup, and IDE local state
+*.swp
+*.swo
+*.un~
+*~
+/.idea/
+**/.claude/settings.local.json
+.DS_Store
+
+# Python bytecode & test artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/

@@ -1,0 +1,5 @@
+# Shared prerequisites for Handy (ydotool + wl-clipboard) and Hex (wtype + wl-clipboard + Vulkan).
+wl-clipboard
+wtype
+ydotool
+mesa-vulkan-drivers

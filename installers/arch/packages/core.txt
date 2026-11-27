@@ -1,0 +1,10 @@
+ca-certificates
+curl
+base-devel
+unzip
+jq
+ripgrep
+fd
+bat
+fzf
+tig

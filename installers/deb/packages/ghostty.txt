@@ -1,0 +1,3 @@
+# Available in Ubuntu 26.04 universe and ppa:avengemedia/danklinux.
+# See installers/deb/ghostty.sh for candidate check and fallback guidance.
+ghostty

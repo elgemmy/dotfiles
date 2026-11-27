@@ -1,0 +1,15 @@
+# [status: experimental] Void Linux Niri + Noctalia packages
+# Harvested from elgemmy/void-linux-niri-backup (main 6624e84 + PR #2 2981360)
+niri
+noctalia
+pipewire
+wireplumber
+playerctl
+brightnessctl
+fuzzel
+wl-clipboard
+xdg-desktop-portal
+xdg-desktop-portal-gnome
+gdm
+firefox
+chromium

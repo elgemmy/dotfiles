@@ -1,0 +1,10 @@
+# Runtime dependencies for Kitty on Void Linux.
+libglvnd
+libxkbcommon
+libX11
+libXrandr
+libXi
+libXcursor
+libXinerama
+wayland
+fontconfig

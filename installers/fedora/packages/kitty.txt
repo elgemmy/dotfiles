@@ -1,0 +1,10 @@
+# Official upstream binary; these are runtime dependencies.
+libglvnd-glx
+libxkbcommon
+libX11
+libXrandr
+libXi
+libXcursor
+libXinerama
+wayland-libs
+fontconfig

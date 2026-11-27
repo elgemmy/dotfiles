@@ -1,38 +1,167 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-if (($# != 1)); then
-  echo "Usage: $0 <backup-directory>" >&2
+usage() {
+  cat <<'EOF'
+Usage: restore-config-backup [--dry-run] <deployment-directory|manifest.tsv>
+
+Reverses a deployment recorded in manifest.tsv:
+  - LINK  : removes target only if it is still a symlink to the recorded absolute source
+            (preserves any file the user replaced after deployment)
+  - SEED  : removes target only if its SHA256 still matches the initial seeded hash
+            (preserves user-edited seeded files)
+  - BACKUP: restores the backed-up file once the target path is clear
+EOF
+}
+
+sha256_file() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum -- "$1" | awk '{ print $1 }'
+  elif command -v shasum >/dev/null 2>&1; then
+    shasum -a 256 -- "$1" | awk '{ print $1 }'
+  else
+    echo "ERROR: neither sha256sum nor shasum is available" >&2
+    exit 2
+  fi
+}
+
+dry_run=false
+target_arg=''
+
+while (($#)); do
+  case "$1" in
+    --dry-run)
+      dry_run=true
+      shift
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    -*)
+      echo "Unknown option: $1" >&2
+      usage >&2
+      exit 2
+      ;;
+    *)
+      if [[ -n $target_arg ]]; then
+        echo "Unexpected extra argument: $1" >&2
+        usage >&2
+        exit 2
+      fi
+      target_arg=$1
+      shift
+      ;;
+  esac
+done
+
+if [[ -z $target_arg ]]; then
+  usage >&2
   exit 2
 fi
 
-backup="$(cd -- "$1" 2>/dev/null && pwd -P)" || {
-  echo "Backup directory not found: $1" >&2
+if [[ -f $target_arg ]]; then
+  manifest="$(readlink -f -- "$target_arg")"
+  backup="$(dirname -- "$manifest")"
+elif [[ -d $target_arg ]]; then
+  backup="$(cd -- "$target_arg" 2>/dev/null && pwd -P)"
+  manifest="$backup/manifest.tsv"
+else
+  echo "Deployment directory or manifest not found: $target_arg" >&2
   exit 2
-}
-manifest="$backup/manifest.tsv"
+fi
+
 [[ -f $manifest ]] || { echo "Missing manifest: $manifest" >&2; exit 2; }
 
 mapfile -t records < "$manifest"
+
+# Pre-validate that every BACKUP record has its saved payload present before mutating anything.
 for ((i=${#records[@]}-1; i>=0; i--)); do
-  IFS=$'\t' read -r operation first second <<< "${records[i]}"
-  [[ $operation == BACKUP ]] || continue
-  target=$first
-  saved="$backup/$second"
-  [[ -e $saved || -L $saved ]] || { echo "Missing saved entry: $saved" >&2; exit 1; }
-  if [[ -e $target || -L $target ]]; then
-    echo "Refusing to overwrite current target: $target" >&2
-    echo "Move or remove it after reviewing, then rerun this command." >&2
-    exit 1
+  line="${records[i]}"
+  [[ -n $line && $line != \#* ]] || continue
+  IFS=$'\t' read -r operation first second <<< "$line"
+  if [[ $operation == BACKUP ]]; then
+    saved="$backup/$second"
+    if [[ ! -e $saved && ! -L $saved ]]; then
+      echo "ERROR: missing saved backup entry: $saved" >&2
+      exit 1
+    fi
   fi
 done
 
+declare -A simulated_cleared=()
+
 for ((i=${#records[@]}-1; i>=0; i--)); do
-  IFS=$'\t' read -r operation first second <<< "${records[i]}"
-  [[ $operation == BACKUP ]] || continue
-  target=$first
-  saved="$backup/$second"
-  mkdir -p -- "$(dirname -- "$target")"
-  mv -- "$saved" "$target"
-  printf 'RESTORED %s\n' "$target"
+  line="${records[i]}"
+  [[ -n $line && $line != \#* ]] || continue
+  IFS=$'\t' read -r operation first second <<< "$line"
+
+  case "$operation" in
+    LINK)
+      expected_target=$first
+      dst=$second
+      if [[ ! -L $dst && ! -e $dst ]]; then
+        printf 'SKIP (already absent) %s\n' "$dst"
+      elif [[ -L $dst ]]; then
+        raw_target="$(readlink -- "$dst")"
+        resolved_target="$(readlink -f -- "$dst" 2>/dev/null || true)"
+        if [[ $raw_target == "$expected_target" || $resolved_target == "$expected_target" ]]; then
+          if $dry_run; then
+            printf 'DRY-RUN REMOVE LINK %s -> %s\n' "$dst" "$expected_target"
+            simulated_cleared[$dst]=1
+          else
+            rm -f -- "$dst"
+            printf 'REMOVED LINK %s\n' "$dst"
+          fi
+        else
+          printf 'WARN preserving modified symlink: %s -> %s (expected %s)\n' "$dst" "$raw_target" "$expected_target" >&2
+        fi
+      else
+        printf 'WARN preserving post-deploy non-symlink file: %s\n' "$dst" >&2
+      fi
+      ;;
+
+    SEED)
+      expected_hash=$first
+      dst=$second
+      if [[ ! -e $dst && ! -L $dst ]]; then
+        printf 'SKIP (already absent) %s\n' "$dst"
+      elif [[ -f $dst && ! -L $dst ]]; then
+        current_hash="$(sha256_file "$dst")"
+        if [[ $current_hash == "$expected_hash" ]]; then
+          if $dry_run; then
+            printf 'DRY-RUN REMOVE SEED %s\n' "$dst"
+            simulated_cleared[$dst]=1
+          else
+            rm -f -- "$dst"
+            printf 'REMOVED SEED %s\n' "$dst"
+          fi
+        else
+          printf 'WARN preserving user-edited seeded file: %s\n' "$dst" >&2
+        fi
+      else
+        printf 'WARN preserving modified seeded path: %s\n' "$dst" >&2
+      fi
+      ;;
+
+    BACKUP)
+      dst=$first
+      saved="$backup/$second"
+      if [[ -e $dst || -L $dst ]] && ! ($dry_run && [[ -n ${simulated_cleared[$dst]:-} ]]); then
+        printf 'WARN preserving existing target at %s; backup remains at %s\n' "$dst" "$saved" >&2
+      else
+        if $dry_run; then
+          printf 'DRY-RUN RESTORE %s <- %s\n' "$dst" "$saved"
+        else
+          mkdir -p -- "$(dirname -- "$dst")"
+          mv -- "$saved" "$dst"
+          printf 'RESTORED %s\n' "$dst"
+        fi
+      fi
+      ;;
+
+    *)
+      printf 'WARN ignoring unknown manifest operation: %s\n' "$operation" >&2
+      ;;
+  esac
 done

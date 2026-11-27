@@ -1,0 +1,140 @@
+# Managed by dotfiles (layer 1: ~/.config/noctalia/10-dotfiles.toml).
+# Machine-local overrides (location, wallpaper, monitor presets, lockscreen widgets)
+# live exclusively in ~/.local/state/noctalia/settings.toml (layer 2, untracked).
+
+config_version = 20
+
+[bar.default]
+thickness = 34
+margin_ends = 48
+padding = 14
+widget_spacing = 8
+radius = 12
+radius_top_left = 12
+radius_top_right = 12
+radius_bottom_left = 12
+radius_bottom_right = 12
+border_width = 0.0
+capsule = false
+shadow = true
+start = [ "workspaces", "sep", "cpu", "cpu_temp", "sep", "gpu", "gpu_vram", "gpu_temp", "sep", "ram", "disk" ]
+center = [ "clock", "date", "weather", "sep", "caffeine", "notifications", "media" ]
+end = [ "tray", "sep", "clipboard", "network", "bluetooth", "volume", "battery", "control-center", "session" ]
+
+[shell]
+niri_overview_type_to_launch_enabled = true
+time_format = "{:%I:%M %p}"
+
+[theme]
+builtin = "Gruvbox"
+mode = "dark"
+pure_black_dark = true
+source = "builtin"
+wallpaper_scheme = "m3-content"
+
+[system.monitor]
+cpu_poll_seconds = 2.0
+gpu_poll_seconds = 2.0
+memory_poll_seconds = 2.0
+
+[widget.brightness]
+enabled = false
+
+[widget.clock]
+format = "{:%I:%M %p}"
+
+[widget.cpu]
+type = "sysmon"
+stat = "cpu_usage"
+visualization = "gauge"
+show_glyph = true
+show_value = true
+glyph = "cpu"
+custom_label = "CPU"
+icon_color = "primary"
+highlight_color = "error"
+
+[widget.cpu_temp]
+type = "sysmon"
+stat = "cpu_temp"
+visualization = "none"
+show_glyph = true
+show_value = true
+glyph = "temperature"
+icon_color = "primary"
+highlight_color = "error"
+
+[widget.disk]
+type = "sysmon"
+stat = "disk_used_pct"
+visualization = "none"
+show_glyph = true
+show_value = true
+glyph = "database"
+custom_label = "SSD"
+icon_color = "on_surface_variant"
+highlight_color = "error"
+
+[widget.gpu]
+type = "sysmon"
+stat = "gpu_usage"
+visualization = "gauge"
+show_glyph = true
+show_value = true
+glyph = "device-desktop"
+custom_label = "GPU"
+icon_color = "tertiary"
+highlight_color = "error"
+
+[widget.gpu_temp]
+type = "sysmon"
+stat = "gpu_temp"
+visualization = "none"
+show_glyph = true
+show_value = true
+glyph = "temperature"
+icon_color = "tertiary"
+highlight_color = "error"
+
+[widget.gpu_vram]
+type = "sysmon"
+stat = "gpu_vram"
+visualization = "gauge"
+show_glyph = false
+show_value = true
+custom_label = "VRAM"
+icon_color = "tertiary"
+highlight_color = "error"
+
+[widget.media]
+art_size = 30
+hide_artist = true
+max_length = 102
+scroll_repeat = "steps"
+title_scroll = "always"
+
+[widget.network]
+icon_color = "primary"
+scale = 1.3
+show_label = false
+
+[widget.ram]
+type = "sysmon"
+stat = "ram_pct"
+visualization = "gauge"
+show_glyph = true
+show_value = true
+glyph = "server-2"
+custom_label = "RAM"
+icon_color = "secondary"
+highlight_color = "error"
+
+[widget.sep]
+type = "text"
+text = "│"
+interactive = false
+color = "outline_variant"
+font_scale = 0.95
+
+[widget.weather]
+show_condition = false

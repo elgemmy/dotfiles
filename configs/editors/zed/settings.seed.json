@@ -1,0 +1,122 @@
+{
+  "base_keymap": "VSCode",
+  "text_rendering_mode": "platform_default",
+  "ui_font_family": "Inter",
+  "ui_font_size": 15.0,
+  "ui_font_weight": 450.0,
+  "buffer_font_family": "JetBrains Mono",
+  "buffer_font_fallbacks": [
+    "Fira Code",
+    "monospace"
+  ],
+  "buffer_font_size": 15.0,
+  "buffer_font_weight": 550.0,
+  "terminal": {
+    "font_weight": 700.0,
+    "font_size": 16.0
+  },
+  "theme": {
+    "mode": "dark",
+    "light": "Ayu Light",
+    "dark": "Ayu Darker"
+  },
+  "icon_theme": "Material Icon Theme",
+  "vim_mode": true,
+  "vim": {
+    "cursor_shape": {
+      "replace": "hollow",
+      "normal": "underline"
+    },
+    "highlight_on_yank_duration": 350,
+    "toggle_relative_line_numbers": false
+  },
+  "relative_line_numbers": "wrapped",
+  "gutter": {
+    "line_numbers": true
+  },
+  "minimap": {
+    "show": "never"
+  },
+  "cursor_shape": "bar",
+  "cursor_blink": true,
+  "colorize_brackets": true,
+  "auto_indent_on_paste": true,
+  "linked_edits": true,
+  "wrap_guides": [
+    80
+  ],
+  "unnecessary_code_fade": 0.5,
+  "sticky_scroll": {
+    "enabled": true
+  },
+  "autoscroll_on_clicks": true,
+  "fast_scroll_sensitivity": 5.0,
+  "mouse_wheel_zoom": true,
+  "show_signature_help_after_edits": true,
+  "auto_signature_help": true,
+  "autosave": {
+    "after_delay": {
+      "milliseconds": 1000
+    }
+  },
+  "cli_default_open_behavior": "new_window",
+  "edit_predictions": {
+    "allow_data_collection": "no"
+  },
+  "git": {
+    "inline_blame": {
+      "enabled": true
+    }
+  },
+  "file_types": {
+    "xml": [
+      "*.xml"
+    ]
+  },
+  "tab_bar": {
+    "show": true
+  },
+  "status_bar": {
+    "experimental.show": true
+  },
+  "project_panel": {
+    "dock": "left"
+  },
+  "outline_panel": {
+    "dock": "left"
+  },
+  "collaboration_panel": {
+    "dock": "left"
+  },
+  "git_panel": {
+    "dock": "left",
+    "tree_view": false
+  },
+  "inlay_hints": {
+    "enabled": true,
+    "show_value_hints": true,
+    "show_type_hints": true,
+    "show_parameter_hints": true,
+    "show_other_hints": true,
+    "show_background": false,
+    "edit_debounce_ms": 700,
+    "scroll_debounce_ms": 50,
+    "toggle_on_modifiers_press": {
+      "control": false,
+      "alt": false,
+      "shift": false,
+      "platform": false,
+      "function": false
+    }
+  },
+  "agent_buffer_font_size": 15.0,
+  "agent_ui_font_size": 15.0,
+  "agent": {
+    "dock": "right",
+    "sidebar_side": "left",
+    "use_modifier_to_send": true,
+    "show_turn_stats": true,
+    "notify_when_agent_waiting": "primary_screen",
+    "enable_feedback": false
+  }
+}

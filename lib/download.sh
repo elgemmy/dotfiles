@@ -3,12 +3,22 @@ set -Eeuo pipefail
 
 download_checked() {
   local url=$1 expected=$2 destination=$3 actual
+  mkdir -p -- "$(dirname -- "$destination")"
   curl --fail --location --silent --show-error "$url" --output "$destination"
-  actual="$(sha256sum "$destination" | awk '{ print $1 }')"
-  [[ $actual == "$expected" ]] || {
-    printf 'Checksum mismatch for %s\nExpected: %s\nActual:   %s\n' "$url" "$expected" "$actual" >&2
+  if command -v sha256sum >/dev/null 2>&1; then
+    actual="$(sha256sum -- "$destination" | awk '{ print $1 }')"
+  elif command -v shasum >/dev/null 2>&1; then
+    actual="$(shasum -a 256 -- "$destination" | awk '{ print $1 }')"
+  else
+    printf 'ERROR: neither sha256sum nor shasum is available\n' >&2
+    rm -f -- "$destination"
     return 1
-  }
+  fi
+  if [[ $actual != "$expected" ]]; then
+    printf 'Checksum mismatch for %s\nExpected: %s\nActual:   %s\n' "$url" "$expected" "$actual" >&2
+    rm -f -- "$destination"
+    return 1
+  fi
 }
 
 clone_commit() {

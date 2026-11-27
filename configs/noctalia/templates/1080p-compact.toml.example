@@ -1,0 +1,12 @@
+# Reference 1080p compact bar preset for Noctalia v5.6+.
+# Copy to an untracked host-local drop-in (e.g. ~/.config/noctalia/20-local.toml)
+# and replace OUTPUT_NAME with your 1080p connector (e.g. eDP-1 or DP-1).
+# Do NOT commit monitor-specific sections to 10-dotfiles.toml.
+
+[bar.default.monitor.OUTPUT_NAME]
+margin_ends = 16
+padding = 12
+widget_spacing = 7
+start = [ "workspaces", "sep", "cpu", "cpu_temp", "sep", "gpu", "gpu_vram", "sep", "ram", "disk" ]
+center = [ "clock", "date", "weather", "sep", "caffeine", "notifications", "media" ]
+end = [ "tray", "sep", "clipboard", "network", "bluetooth", "volume", "battery", "control-center", "session" ]

@@ -1,0 +1,8 @@
+// [status: experimental] Arch Linux Niri overlay
+// PipeWire and WirePlumber run via systemd user units on Arch.
+// Uncomment the polkit agent you install (e.g., polkit-gnome or xfce-polkit):
+// spawn-at-startup "/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1"
+
+binds {
+    Mod+A hotkey-overlay-title="Open ChatGPT" { spawn "firefox" "https://chatgpt.com"; }
+}

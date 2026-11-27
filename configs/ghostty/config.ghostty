@@ -1,0 +1,111 @@
+# ===================================================================
+# Ghostty Terminal Configuration - translated from Kitty
+# ===================================================================
+
+# ===== FONTS =====
+font-family = Fira Code
+font-style = bold
+font-size = 15
+
+# Kitty's disable_ligatures never is Ghostty's default behavior.
+# Ghostty does not select cursor shapes based on Vim's internal modes.
+# Vim can override this default by emitting cursor-shape escape sequences.
+cursor-style = underline
+cursor-style-blink = true
+
+# ===== THEME =====
+# Ghostty's dark Kanagawa variant.
+theme = Kanagawa Wave
+
+# Kitty's URL color and curly URL style have no direct Ghostty equivalent.
+
+# ===== WINDOW & APPEARANCE =====
+background-opacity = 1
+window-padding-x = 12
+window-padding-y = 12
+window-decoration = true
+window-theme = ghostty
+window-width = 115
+window-height = 30
+
+# Kitty does not remember the window size. Ghostty's state persistence is
+# currently a macOS-only feature, so this has no effect on Linux/GTK.
+window-save-state = never
+
+# ===== TABS =====
+gtk-tabs-location = top
+gtk-toolbar-style = flat
+gtk-titlebar-style = native
+gtk-wide-tabs = true
+window-show-tab-bar = auto
+
+# Kitty's powerline tab styling and {index}. {title} template are not
+# available in Ghostty GTK; titles continue to come from shell integration.
+
+# ===== KEYBINDINGS =====
+
+# Tab control (Ctrl+Alt - higher level than panes)
+keybind = ctrl+alt+enter=new_tab
+keybind = ctrl+alt+w=close_tab:this
+keybind = ctrl+alt+q=close_window
+
+# Tab navigation (vim motions)
+keybind = ctrl+alt+h=previous_tab
+keybind = ctrl+alt+l=next_tab
+
+# Tab reordering
+keybind = ctrl+alt+,=move_tab:-1
+keybind = ctrl+alt+.=move_tab:1
+
+# Pane creation. Keep Ctrl+Alt+Enter available for new tabs; use a distinct
+# valid Ghostty action for an automatic-direction split.
+keybind = ctrl+shift+enter=new_split:auto
+
+# Pane navigation (vim motions)
+keybind = ctrl+shift+h=goto_split:left
+keybind = ctrl+shift+j=goto_split:down
+keybind = ctrl+shift+k=goto_split:up
+keybind = ctrl+shift+l=goto_split:right
+
+# Pane resizing. Ghostty measures the amount in pixels, so this is an
+# approximation of Kitty's cell-based resize amount.
+keybind = ctrl+left=resize_split:left,10
+keybind = ctrl+right=resize_split:right,10
+keybind = ctrl+up=resize_split:up,10
+keybind = ctrl+down=resize_split:down,3
+keybind = ctrl+home=equalize_splits
+
+# Ghostty has no direct pane-reordering or session-save actions.
+
+# Set the current terminal title through Ghostty's prompt.
+keybind = ctrl+shift+alt+n=prompt_surface_title
+
+# Font size
+keybind = ctrl+==increase_font_size:2
+keybind = ctrl++=increase_font_size:2
+keybind = ctrl+-=decrease_font_size:2
+keybind = ctrl+0=reset_font_size
+
+# Copy/paste
+keybind = ctrl+shift+c=copy_to_clipboard:mixed
+keybind = ctrl+shift+v=paste_from_clipboard
+keybind = shift+insert=paste_from_selection
+
+# Scrollback search
+keybind = ctrl+shift+f=start_search
+
+# Clear and reset the terminal. Ghostty's chained binding approximates
+# Kitty's clear_terminal reset active action.
+keybind = ctrl+shift+delete=clear_screen
+keybind = chain=reset
+
+# Kitty's layout cycling, remote control, session save, mouse-hide timing,
+# and rendering-delay controls have no direct Ghostty equivalent.
+
+# ===== SHELL, BELL & CLIPBOARD =====
+shell-integration = zsh
+# Keep the configured block cursor at the prompt instead of Ghostty's
+# shell-integration cursor feature changing it to a bar.
+shell-integration-features = no-cursor
+bell-features = no-audio,no-system
+copy-on-select = clipboard

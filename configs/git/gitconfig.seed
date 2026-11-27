@@ -1,0 +1,10 @@
+# Machine-local Git configuration (~/.gitconfig).
+# Seeded once on fresh hosts; update name/email locally.
+# Shared portable defaults are loaded from ~/.config/git/config.base.
+
+[user]
+    name = YOUR_NAME
+    email = YOUR_EMAIL
+
+[include]
+    path = ~/.config/git/config.base

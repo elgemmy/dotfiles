@@ -1,0 +1,3 @@
+# JetBrains Mono is installed upstream via installers/void/fonts.sh.
+font-firacode
+fontconfig

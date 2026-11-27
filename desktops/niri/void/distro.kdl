@@ -1,0 +1,11 @@
+// [status: experimental] Void Linux Niri overlay
+// Harvested from elgemmy/void-linux-niri-backup (main 6624e84 + PR #2 2981360).
+// Void uses runit (no systemd user session), so Niri spawns PipeWire directly.
+// Ensure $HOME/.local/bin is in Niri's session PATH (e.g. ~/.profile) for PATH-based helpers.
+
+spawn-at-startup "pipewire"
+
+binds {
+    // Generic ChatGPT app window; override in ~/.config/niri/local.kdl with your local Chromium PWA app-id if preferred.
+    Mod+A hotkey-overlay-title="Open ChatGPT" { spawn "chromium" "--app=https://chatgpt.com"; }
+}

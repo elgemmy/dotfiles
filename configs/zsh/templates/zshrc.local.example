@@ -1,0 +1,23 @@
+# ~/.zshrc.local
+# Machine-specific Zsh configuration (seeded once; NOT tracked in Git).
+# Sourced by ~/.zshrc after ~/.config/zsh/modules/main.zsh.
+#
+# Keep API keys and tokens in ~/.config/zsh/secrets.env (chmod 600, untracked).
+
+# --- Machine-specific PATH entries ---
+# export PATH="$HOME/some-local-tool/bin:$PATH"
+
+# --- Optional JDK version helpers (example for Debian/Ubuntu paths) ---
+# export JAVA_HOME_17=/usr/lib/jvm/java-17-openjdk-amd64
+# export JAVA_HOME_21=/usr/lib/jvm/java-21-openjdk-amd64
+
+# --- Optional Cursor Agent shell integration ---
+# Opt in only when you explicitly want Cursor Agent terminal capture. The
+# generated snippet can exec `agent record`, so keep it out of editor shell
+# environment probes by default.
+# if [[ "$ENABLE_CURSOR_AGENT_SHELL_INTEGRATION" == "1" && $- == *i* && -t 0 && -z "$VSCODE_PID" && "$TERM_PROGRAM" != "vscode" && "$TERM_PROGRAM" != "cursor" && -z "$CURSOR_RECORD_SESSION" ]]; then
+#   eval "$(~/.local/bin/agent shell-integration zsh)"
+# fi
+
+# --- Machine-specific aliases ---
+# alias use-firefox='set-default-browser firefox_firefox.desktop'

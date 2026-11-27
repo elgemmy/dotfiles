@@ -1,0 +1,14 @@
+# Thin loader: portable shell configuration lives in modules/main.zsh.
+# Machine-local, secret, and work-specific settings stay in untracked host files.
+typeset -g ZDOT_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}/zsh"
+
+# Optional host-local secrets (chmod 600, never tracked in Git).
+if [[ -r "$ZDOT_CONFIG_HOME/secrets.env" ]]; then
+  set -a
+  source "$ZDOT_CONFIG_HOME/secrets.env"
+  set +a
+fi
+
+[[ -r "$ZDOT_CONFIG_HOME/modules/main.zsh" ]] && source "$ZDOT_CONFIG_HOME/modules/main.zsh"
+[[ -r "$HOME/.zshrc.local" ]] && source "$HOME/.zshrc.local"
+[[ -r "$HOME/.zshrc.work" ]] && source "$HOME/.zshrc.work"

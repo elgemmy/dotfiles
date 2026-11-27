@@ -1,0 +1,13 @@
+[
+  {
+    "label": "C++: Build & Run (c++20)",
+    "command": "set -e; FILE_DIR=$(dirname \"$ZED_FILE\"); FILE_STEM=\"$ZED_STEM\"; cd \"$FILE_DIR\"; mkdir -p build; g++ -std=c++20 -O2 -Wall -Wextra \"$ZED_FILE\" -o \"build/$FILE_STEM\"; ./build/$FILE_STEM < input.txt > output.txt",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "use_new_terminal": false,
+    "allow_concurrent_runs": true,
+    "reveal": "never",
+    "hide": "never",
+    "show_summary": true,
+    "show_command": true
+  }
+]

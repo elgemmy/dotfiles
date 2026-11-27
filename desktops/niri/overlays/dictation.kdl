@@ -1,0 +1,33 @@
+// Optional Niri dictation overlay for Handy and Hex.
+// Deploy via: ./dotfiles.sh apply --module dictation --config-only
+// Requires `handy` and `hex-desktop` (~/.local/bin/hex-desktop) on Niri's session PATH.
+
+window-rule {
+    match app-id="^Handy$" title="^Recording$"
+
+    open-floating true
+    open-focused false
+    default-floating-position x=0 y=30 relative-to="bottom"
+
+    focus-ring {
+        off
+    }
+
+    border {
+        off
+    }
+
+    shadow {
+        off
+    }
+}
+
+binds {
+    // Voice dictation: tap once to record, tap again to finish and paste.
+    // Niri owns these bindings because Wayland apps cannot register global shortcuts directly.
+    F8 repeat=false hotkey-overlay-title="Hex: Start / Stop Dictation" { spawn "hex-desktop" "dictation" "toggle"; }
+    Ctrl+Alt+V repeat=false hotkey-overlay-title="Hex: Paste Last Dictation" { spawn "hex-desktop" "paste-last"; }
+    Ctrl+Space repeat=false hotkey-overlay-title="Handy: Start / Stop Dictation" { spawn "handy" "--toggle-transcription"; }
+    Ctrl+Shift+Space repeat=false hotkey-overlay-title="Handy: Dictation with AI Cleanup" { spawn "handy" "--toggle-post-process"; }
+    Ctrl+Alt+Escape repeat=false hotkey-overlay-title="Handy: Cancel Recording" { spawn "handy" "--cancel"; }
+}

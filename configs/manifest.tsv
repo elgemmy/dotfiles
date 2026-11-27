@@ -1,0 +1,43 @@
+# Declarative deployment manifest consumed by lib/deploy.sh
+# Format (5 TAB-separated columns):
+# module	mode	source	target	distro
+#
+# mode:   symlink | seed (copy-if-missing; never overwrites existing files)
+# source: repo-relative path (${DISTRO} is expanded at deploy time)
+# target: destination path ($HOME, $XDG_CONFIG_HOME, $XDG_DATA_HOME expanded)
+# distro: * or comma-separated list (deb,void,arch,fedora)
+
+zsh	symlink	configs/zsh/zshrc	$HOME/.zshrc	*
+zsh	symlink	configs/zsh/modules/main.zsh	$XDG_CONFIG_HOME/zsh/modules/main.zsh	*
+zsh	seed	configs/zsh/templates/zshrc.local.example	$HOME/.zshrc.local	*
+
+git	symlink	configs/git/config.base	$XDG_CONFIG_HOME/git/config.base	*
+git	symlink	configs/git/gitignore_global	$XDG_CONFIG_HOME/git/ignore	*
+git	seed	configs/git/gitconfig.seed	$HOME/.gitconfig	*
+
+vim	symlink	configs/vim/vimrc	$HOME/.vimrc	*
+
+kitty	symlink	configs/kitty/kitty.conf	$XDG_CONFIG_HOME/kitty/kitty.conf	*
+kitty	symlink	configs/kitty/current-theme.conf	$XDG_CONFIG_HOME/kitty/current-theme.conf	*
+kitty	symlink	configs/kitty/themes/void-helm.conf	$XDG_CONFIG_HOME/kitty/themes/void-helm.conf	*
+kitty	seed	configs/kitty/sessions/dev.kitty-session.example	$XDG_CONFIG_HOME/kitty/sessions/dev.kitty-session	*
+kitty	symlink	configs/kitty/desktop/kdev.desktop	$XDG_DATA_HOME/applications/kdev.desktop	*
+
+ghostty	symlink	configs/ghostty/config.ghostty	$XDG_CONFIG_HOME/ghostty/config.ghostty	*
+
+noctalia	symlink	configs/noctalia/10-dotfiles.toml	$XDG_CONFIG_HOME/noctalia/10-dotfiles.toml	*
+
+niri	seed	desktops/niri/config.seed.kdl	$XDG_CONFIG_HOME/niri/config.kdl	*
+niri	symlink	desktops/niri/shared.kdl	$XDG_CONFIG_HOME/niri/shared.kdl	*
+niri	symlink	desktops/niri/${DISTRO}/distro.kdl	$XDG_CONFIG_HOME/niri/distro.kdl	deb,void,arch,fedora
+
+dictation	symlink	desktops/niri/overlays/dictation.kdl	$XDG_CONFIG_HOME/niri/dictation.kdl	*
+dictation	symlink	desktops/niri/bin/hex-desktop	$HOME/.local/bin/hex-desktop	*
+
+editors	seed	configs/editors/vscode/settings.seed.json	$XDG_CONFIG_HOME/Code/User/settings.json	*
+editors	symlink	configs/editors/vscode/keybindings.json	$XDG_CONFIG_HOME/Code/User/keybindings.json	*
+editors	seed	configs/editors/cursor/settings.seed.json	$XDG_CONFIG_HOME/Cursor/User/settings.json	*
+editors	symlink	configs/editors/cursor/keybindings.json	$XDG_CONFIG_HOME/Cursor/User/keybindings.json	*
+editors	seed	configs/editors/zed/settings.seed.json	$XDG_CONFIG_HOME/zed/settings.json	*
+editors	symlink	configs/editors/zed/keymap.json	$XDG_CONFIG_HOME/zed/keymap.json	*
+editors	symlink	configs/editors/zed/tasks.json	$XDG_CONFIG_HOME/zed/tasks.json	*

@@ -1,0 +1,13 @@
+# Shared portable Git defaults managed by dotfiles.
+# Included from ~/.gitconfig via [include].
+# Global ignore patterns are symlinked to $XDG_CONFIG_HOME/git/ignore,
+# which Git loads automatically without a hardcoded core.excludesFile path.
+
+[core]
+    editor = vim
+
+[init]
+    defaultBranch = main
+
+[pull]
+    rebase = false

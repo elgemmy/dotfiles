@@ -1,0 +1,11 @@
+// Host-local Niri overrides and machine-specific keybinds (untracked).
+// Copy to ~/.config/niri/local.kdl and customize for this machine.
+// Loaded LAST so bindings here override shared.kdl and distro.kdl.
+
+binds {
+    // Example: local window-portal picker installed in ~/.local/bin/window-portal
+    // Mod+P repeat=false hotkey-overlay-title="Window Portal" { spawn "window-portal"; }
+
+    // Example: Void Linux Chromium ChatGPT PWA using your local profile app-id
+    // Mod+A hotkey-overlay-title="Open ChatGPT" { spawn "chromium" "--profile-directory=Default" "--app-id=<LOCAL_PWA_APP_ID>"; }
+}

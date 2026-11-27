@@ -1,0 +1,3 @@
+fira-code-fonts
+jetbrains-mono-fonts
+fontconfig

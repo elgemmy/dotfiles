@@ -1,0 +1,10 @@
+# Kitty uses its upstream installer; native runtime dependencies below.
+libglvnd
+libxkbcommon
+libx11
+libxrandr
+libxi
+libxcursor
+libxinerama
+wayland
+fontconfig
