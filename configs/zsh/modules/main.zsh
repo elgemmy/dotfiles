@@ -307,21 +307,24 @@ set-default-browser() {
   local desktop_file="${1:-}"
 
   if [[ -z "$desktop_file" ]]; then
-    printf 'Usage: set-default-browser <browser.desktop>\n'
+    printf 'Usage: set-default-browser <browser.desktop> [fallback.desktop ...]\n'
     return 2
   fi
 
   local data_dirs="${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
-  local data_root
+  local candidate data_root
   local launcher_found=false
-  for data_root in "${XDG_DATA_HOME:-$HOME/.local/share}" "${(@s.:.)data_dirs}"; do
-    if [[ -r "$data_root/applications/$desktop_file" ]]; then
-      launcher_found=true
-      break
-    fi
+  for candidate in "$@"; do
+    for data_root in "${XDG_DATA_HOME:-$HOME/.local/share}" "${(@s.:.)data_dirs}"; do
+      if [[ -r "$data_root/applications/$candidate" ]]; then
+        desktop_file="$candidate"
+        launcher_found=true
+        break 2
+      fi
+    done
   done
   if [[ "$launcher_found" != true ]]; then
-    printf 'Browser launcher not found: %s\n' "$desktop_file" >&2
+    printf 'Browser launcher not found: %s\n' "$*" >&2
     return 1
   fi
 
@@ -341,7 +344,7 @@ default-browser() {
 alias use-brave='set-default-browser brave-browser.desktop'
 alias use-chrome='set-default-browser google-chrome.desktop'
 alias use-zen='set-default-browser app.zen_browser.zen.desktop'
-alias use-firefox='set-default-browser firefox.desktop'
+alias use-firefox='set-default-browser firefox.desktop firefox_firefox.desktop'
 alias use-helium='set-default-browser helium.desktop'
 alias use-min='set-default-browser min.desktop'
 
