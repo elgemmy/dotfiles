@@ -11,14 +11,37 @@ NEW_SRC="$2"
 APPS_DIR="$HOME/Applications"
 ICONS_BASE="$HOME/.local/share/icons/hicolor"
 DESKTOP_DIR="$HOME/.local/share/applications"
-TMP="/tmp/appimage-update-$$"
+TMP=""
+DESKTOP_STAGE=""
+DESKTOP_BACKUP=""
+ICON_STAGE=""
+PAYLOAD_REPLACED=false
+DESKTOP_REPLACED=false
+COMMITTED=false
+cleanup() {
+    if ! $COMMITTED; then
+        if $PAYLOAD_REPLACED && ! mv -fT -- "$TMP/previous.AppImage" "$TARGET"; then
+            printf 'Unable to restore original AppImage from %s\n' "$TMP/previous.AppImage" >&2
+            TMP=""
+        fi
+        if $DESKTOP_REPLACED && ! mv -fT -- "$DESKTOP_BACKUP" "$DESKTOP"; then
+            printf 'Unable to restore original desktop entry from %s\n' "$DESKTOP_BACKUP" >&2
+            DESKTOP_BACKUP=""
+        fi
+    fi
+    [[ -z "$TMP" ]] || rm -rf -- "$TMP"
+    [[ -z "$DESKTOP_STAGE" ]] || rm -f -- "$DESKTOP_STAGE"
+    [[ -z "$DESKTOP_BACKUP" ]] || rm -f -- "$DESKTOP_BACKUP"
+    [[ -z "$ICON_STAGE" ]] || rm -f -- "$ICON_STAGE"
+}
+trap cleanup EXIT
 
 # ── helpers ───────────────────────────────────────────────────────────────────
 
-die()  { echo "error: $*" >&2; rm -rf "$TMP"; exit 1; }
+die()  { echo "error: $*" >&2; exit 1; }
 
 desktop_field() {
-    /usr/bin/grep -m1 "^${1}=" "$TMP/squashfs-root/"*.desktop 2>/dev/null \
+    /usr/bin/grep -m1 "^${1}=" "$DESKTOP_SRC" 2>/dev/null \
         | cut -d= -f2-
 }
 
@@ -37,6 +60,7 @@ best_icon() {
     && die "Usage: appimage-update <name> <path-to-new.AppImage>"
 
 [ -f "$NEW_SRC" ] || die "File not found: $NEW_SRC"
+[[ "$NAME" =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "Invalid installed AppImage name: $NAME"
 
 TARGET="$APPS_DIR/$NAME.AppImage"
 [ -f "$TARGET" ] || die "'$NAME' is not installed (expected $TARGET). Use appimage-install first."
@@ -48,32 +72,72 @@ DESKTOP="$DESKTOP_DIR/$NAME.desktop"
 
 echo "→ Updating $NAME..."
 
-mv -f "$NEW_SRC" "$TARGET"
-chmod +x "$TARGET"
+TMP=$(mktemp -d "$APPS_DIR/.appimage-update.XXXXXX")
+cp -- "$NEW_SRC" "$TMP/$NAME.AppImage"
+chmod +x "$TMP/$NAME.AppImage"
 
 # Extract new AppImage to refresh icon and read new version
-mkdir -p "$TMP" && cd "$TMP"
-"$TARGET" --appimage-extract > /dev/null 2>&1 \
+(cd "$TMP" && "./$NAME.AppImage" --appimage-extract) > /dev/null 2>&1 \
     || die "Extraction failed — is this a valid AppImage?"
 
+DESKTOP_SRC=$(find "$TMP/squashfs-root" -maxdepth 1 -name '*.desktop' -print -quit)
 NEW_VER=$(desktop_field X-AppImage-Version)
 
 # Refresh icon in-place (read destination from existing desktop entry)
 ICON_DEST=$(/usr/bin/grep -m1 "^Icon=" "$DESKTOP" | cut -d= -f2-)
 ICON_SRC=$(best_icon)
 
-if [ -n "$ICON_SRC" ] && [ -n "$ICON_DEST" ]; then
+NEW_ICON=""
+if [ -n "$ICON_SRC" ]; then
+    if [[ "$ICON_DEST" != "$ICONS_BASE/"* ]]; then
+        ICON_DEST="$ICONS_BASE/512x512/apps/$NAME.png"
+        NEW_ICON="$ICON_DEST"
+    fi
     mkdir -p "$(dirname "$ICON_DEST")"
-    cp "$ICON_SRC" "$ICON_DEST"
+    ICON_STAGE=$(mktemp "$(dirname "$ICON_DEST")/.$NAME.icon.XXXXXX")
+    cp -- "$ICON_SRC" "$ICON_STAGE"
+fi
+
+DESKTOP_STAGE=$(mktemp "$DESKTOP_DIR/.$NAME.desktop.XXXXXX")
+APPIMAGE_VERSION="$NEW_VER" APPIMAGE_ICON="$NEW_ICON" APPIMAGE_TARGET="$TARGET" awk '
+    function add_missing() {
+        if (version != "" && !have_version) print "X-AppImage-Version=" version
+        if (icon != "" && !have_icon) print "Icon=" icon
+    }
+    BEGIN {
+        version = ENVIRON["APPIMAGE_VERSION"]
+        icon = ENVIRON["APPIMAGE_ICON"]
+        target = ENVIRON["APPIMAGE_TARGET"]
+    }
+    /^\[/ {
+        if (main) add_missing()
+        main = ($0 == "[Desktop Entry]")
+    }
+    main && /^Exec=/ {
+        pos = index($0, target " ")
+        if (pos) $0 = substr($0, 1, pos - 1) "\"" target "\"" substr($0, pos + length(target))
+    }
+    main && /^X-AppImage-Version=/ && version != "" { $0 = "X-AppImage-Version=" version; have_version = 1 }
+    main && /^Icon=/ && icon != "" { $0 = "Icon=" icon; have_icon = 1 }
+    { print }
+    END { if (main) add_missing() }
+' "$DESKTOP" > "$DESKTOP_STAGE"
+
+same_source=false
+[[ "$NEW_SRC" -ef "$TARGET" ]] && same_source=true
+ln -P -- "$TARGET" "$TMP/previous.AppImage"
+DESKTOP_BACKUP=$(mktemp "$DESKTOP_DIR/.$NAME.previous.XXXXXX")
+cp -p -- "$DESKTOP" "$DESKTOP_BACKUP"
+mv -fT -- "$TMP/$NAME.AppImage" "$TARGET"
+PAYLOAD_REPLACED=true
+mv -fT -- "$DESKTOP_STAGE" "$DESKTOP"
+DESKTOP_REPLACED=true
+if [[ -n "$ICON_STAGE" ]]; then
+    mv -fT -- "$ICON_STAGE" "$ICON_DEST"
     echo "  Icon refreshed."
 fi
-
-# Update version field in existing desktop entry
-if [ -n "$NEW_VER" ]; then
-    sed -i "s/^X-AppImage-Version=.*/X-AppImage-Version=$NEW_VER/" "$DESKTOP"
-fi
-
-rm -rf "$TMP"
+COMMITTED=true
+$same_source || rm -f -- "$NEW_SRC"
 update-desktop-database "$DESKTOP_DIR" 2>/dev/null || true
 gtk-update-icon-cache   "$ICONS_BASE" -f -t 2>/dev/null || true
 

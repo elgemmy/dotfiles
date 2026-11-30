@@ -16,11 +16,12 @@ SRC="$1"
 APPS_DIR="$HOME/Applications"
 ICONS_BASE="$HOME/.local/share/icons/hicolor"
 DESKTOP_DIR="$HOME/.local/share/applications"
-TMP="/tmp/appimage-install-$$"
+TMP=""
+trap '[[ -z "$TMP" ]] || rm -rf -- "$TMP"' EXIT
 
 # ── helpers ───────────────────────────────────────────────────────────────────
 
-die()  { echo "error: $*" >&2; rm -rf "$TMP"; exit 1; }
+die()  { echo "error: $*" >&2; exit 1; }
 info() { echo "  $*"; }
 
 has_fuse2() {
@@ -77,11 +78,11 @@ echo "→ Installing as '$NAME'"
 
 # ── install ───────────────────────────────────────────────────────────────────
 
-mv -f "$SRC" "$TARGET"
-chmod +x "$TARGET"
-
-mkdir -p "$TMP" && cd "$TMP"
-"$TARGET" --appimage-extract > /dev/null 2>&1 \
+mkdir -p "$APPS_DIR" "$DESKTOP_DIR"
+TMP=$(mktemp -d "$APPS_DIR/.appimage-install.XXXXXX")
+cp -- "$SRC" "$TMP/$NAME.AppImage"
+chmod +x "$TMP/$NAME.AppImage"
+(cd "$TMP" && "./$NAME.AppImage" --appimage-extract) > /dev/null 2>&1 \
     || die "Extraction failed — is this a valid AppImage?"
 
 DESKTOP_SRC=$(find "$TMP/squashfs-root" -maxdepth 1 -name '*.desktop' -print -quit)
@@ -108,8 +109,10 @@ fi
 ICON_SRC=$(best_icon)
 if [ -n "$ICON_SRC" ]; then
     EXT="${ICON_SRC##*.}"
-    SIZE=$(echo "$ICON_SRC" | sed 's|.*/hicolor/\([^/]*\)/.*|\1|')
-    [ -z "$SIZE" ] && SIZE="512x512"
+    SIZE="512x512"
+    if [[ "$ICON_SRC" == */hicolor/*/apps/* ]]; then
+        SIZE=$(basename "$(dirname "$(dirname "$ICON_SRC")")")
+    fi
     ICON_DEST="$ICONS_BASE/$SIZE/apps/$NAME.$EXT"
     mkdir -p "$(dirname "$ICON_DEST")"
     cp "$ICON_SRC" "$ICON_DEST"
@@ -124,9 +127,9 @@ fi
     echo "Name=$APP_NAME"
     [ -n "$APP_COMMENT" ] && echo "Comment=$APP_COMMENT"
     if has_fuse2; then
-        echo "Exec=$TARGET $EXTRA_ARGS %U"
+        echo "Exec=\"$TARGET\" $EXTRA_ARGS %U"
     else
-        echo "Exec=env APPIMAGE_EXTRACT_AND_RUN=1 $TARGET $EXTRA_ARGS %U"
+        echo "Exec=env APPIMAGE_EXTRACT_AND_RUN=1 \"$TARGET\" $EXTRA_ARGS %U"
     fi
     echo "Terminal=false"
     echo "Type=Application"
@@ -135,7 +138,11 @@ fi
     [ -n "$APP_VER" ]     && echo "X-AppImage-Version=$APP_VER"
     [ -n "$APP_MIME" ]    && echo "MimeType=$APP_MIME"
     [ -n "$APP_CATS" ]    && echo "Categories=$APP_CATS"
-} > "$DESKTOP_DIR/$NAME.desktop"
+    true
+} > "$TMP/$NAME.desktop"
+mv -- "$TMP/$NAME.AppImage" "$TARGET"
+mv -- "$TMP/$NAME.desktop" "$DESKTOP_DIR/$NAME.desktop"
+rm -f -- "$SRC"
 info "Desktop: $DESKTOP_DIR/$NAME.desktop"
 
 if ! has_fuse2; then
@@ -143,7 +150,6 @@ if ! has_fuse2; then
     echo "         For normal AppImage startup on Ubuntu 24.04, install: sudo apt install libfuse2t64"
 fi
 
-rm -rf "$TMP"
 update-desktop-database "$DESKTOP_DIR" 2>/dev/null || true
 gtk-update-icon-cache   "$ICONS_BASE" -f -t 2>/dev/null || true
 

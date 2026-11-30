@@ -48,6 +48,7 @@ fi
 
 NAME="$1"
 [ -z "$NAME" ] && die "Usage: appimage-uninstall [-y] <name>"
+[[ "$NAME" =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "Invalid installed AppImage name: $NAME"
 
 # ── resolve artifacts ─────────────────────────────────────────────────────────
 
@@ -68,7 +69,7 @@ TO_REMOVE=()
 if [ -f "$DESKTOP" ]; then
     ICON_PATH=$(/usr/bin/grep -m1 "^Icon=" "$DESKTOP" | cut -d= -f2-)
     # Only add if it's an absolute path we installed (not a theme icon name)
-    if [[ "$ICON_PATH" == /* ]] && [ -f "$ICON_PATH" ]; then
+    if [[ "$ICON_PATH" == "$ICONS_BASE/"* ]] && [ -f "$ICON_PATH" ]; then
         TO_REMOVE+=("$ICON_PATH")
     fi
     TO_REMOVE+=("$DESKTOP")

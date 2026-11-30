@@ -21,13 +21,7 @@ This is the tarball sibling of the [`appimages/`](../appimages/README.md) module
 From the repo root:
 
 ```bash
-cd tarapps && ./install.sh
-```
-
-Or as part of the master installer:
-
-```bash
-./install.sh   # choose "Tarball App Management" when prompted
+./installers/shared/tarapps/install.sh
 ```
 
 ### Dependencies
@@ -80,7 +74,7 @@ tar-uninstall -y <name>   # skip confirmation (for scripting)
 tar-update <name> ~/Downloads/NewVersion.tar.gz
 ```
 
-Swaps the `/opt` payload, re-applies the sandbox bit, refreshes the icon, fixes the `Exec` path if the folder name changed, and removes the source tarball.
+Verifies the new payload and its executable in a staging directory, then switches the command to the new payload, refreshes the icon, and removes the source tarball. Existing launchers are updated to use the command symlink.
 
 ---
 
@@ -123,13 +117,13 @@ That covers Electron/VS Code-style builds. If you install apps with a different 
 
 ### No footprints
 
-Every script extracts into `/tmp/<tool>-$$` and wipes it via a `trap … EXIT`, so temp files are removed even on failure or Ctrl-C. Installs delete the source tarball on success; uninstalls remove the `/opt` dir, symlink, icon, and desktop entry. `npx` may leave its usual package cache under `~/.npm` — that's npm's cache, not an app artifact.
+Install and update stage the payload under `/opt` and clean up their temporary files on exit. Installs delete the source tarball on success. Uninstall removes the `/opt` directory, symlink, icon, and desktop entry. `npx` may leave its package cache under `~/.npm`.
 
 ---
 
 ## Replicating on a New Machine
 
-Run `./install.sh` from the repo root (or `tarapps/install.sh` directly), then re-download and install each app:
+Run `./installers/shared/tarapps/install.sh` from the repo root, then re-download and install each app:
 
 ```bash
 tar-install ~/Downloads/Antigravity.tar.gz

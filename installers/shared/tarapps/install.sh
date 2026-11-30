@@ -59,4 +59,4 @@ echo -e "  ${YELLOW}tar-install <file.tar.gz>${NC}             install a new tar
 echo -e "  ${YELLOW}tar-update <name> <file.tar.gz>${NC}       update an installed tarball app"
 echo -e "  ${YELLOW}tar-uninstall [-y] <name>${NC}             remove an installed tarball app"
 echo
-echo -e "${BLUE}See tarapps/README.md for full documentation.${NC}"
+echo -e "${BLUE}See installers/shared/tarapps/README.md for full documentation.${NC}"

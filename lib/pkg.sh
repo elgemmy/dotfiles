@@ -93,7 +93,7 @@ pkg_install_transaction() {
   fi
 
   log_info "Installing ${#missing[@]} native packages via $distro adapter: ${missing[*]}"
-  pkg_preflight "${missing[@]}"
+  pkg_preflight
   pkg_install "${missing[@]}"
   pkg_post_install
 }

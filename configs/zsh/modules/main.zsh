@@ -143,7 +143,14 @@ alias mkdir='mkdir -pv'
 
 # Network and system info
 alias myip='curl -s http://whatismyip.akamai.com/'
-alias ports='netstat -tulanp'
+unalias ports 2>/dev/null || true
+ports() {
+    if command -v netstat >/dev/null 2>&1; then
+        netstat -tulanp "$@"
+    else
+        ss -tulanp "$@"
+    fi
+}
 alias meminfo='free -m -l -t'
 alias cpuinfo='lscpu'
 alias diskusage='df -h'
@@ -162,9 +169,10 @@ fi
 
 # Bitwarden CLI convenience helper
 bw-unlock() {
+    local session
     echo "Unlocking Bitwarden..."
-    export BW_SESSION="$(bw unlock --raw)"
-    if [[ -n "$BW_SESSION" ]]; then
+    if session=$(bw unlock --raw) && [[ -n "$session" ]]; then
+        export BW_SESSION="$session"
         echo "Bitwarden unlocked for this terminal session."
     else
         echo "Failed to unlock Bitwarden." >&2
@@ -216,7 +224,7 @@ grepf() {
     fi
     local pattern=$1
     local files=${2:-"*"}
-    grep -r --include="$files" "$pattern" .
+    command grep -r --include="$files" -- "$pattern" .
 }
 
 # Process management
@@ -228,13 +236,19 @@ psg() {
 if command -v fzf >/dev/null 2>&1; then
     fcd() {
         local dir
-        dir=$(find ${1:-.} -type d 2>/dev/null | fzf --height 40% --border) && cd "$dir"
+        dir=$(command find "${1:-.}" -type d 2>/dev/null | fzf --height 40% --border) || return
+        [[ -n "$dir" ]] && cd -- "$dir"
     }
 
     # Quick file editing with fuzzy search and preview
     vff() {
         local file
-        file=$(find . -type f 2>/dev/null | fzf --height 40% --border --preview 'bat --color=always {}') && vim "$file"
+        local preview='cat -- {}'
+        if command -v bat >/dev/null 2>&1; then
+            preview='bat --color=always -- {}'
+        fi
+        file=$(command find . -type f 2>/dev/null | fzf --height 40% --border --preview "$preview") || return
+        [[ -n "$file" ]] && vim -- "$file"
     }
 fi
 
@@ -245,25 +259,25 @@ mkproject() {
 
     [[ -z "$name" ]] && { echo "Usage: mkproject <name> [template]"; return 1; }
 
-    mkdir -p ~/Projects/"$name" && cd ~/Projects/"$name"
-    git init
+    mkdir -p ~/Projects/"$name" && cd ~/Projects/"$name" || return
+    git init || return
 
     case "$template" in
         "node")
-            echo '{"name":"'"$name"'","version":"1.0.0","main":"index.js"}' > package.json
-            echo "console.log('Hello from $name');" > index.js
+            echo '{"name":"'"$name"'","version":"1.0.0","main":"index.js"}' > package.json || return
+            echo "console.log('Hello from $name');" > index.js || return
             ;;
         "python")
-            touch requirements.txt
-            echo "# $name" > README.md
-            echo "#!/usr/bin/env python3" > main.py
+            touch requirements.txt || return
+            echo "# $name" > README.md || return
+            echo "#!/usr/bin/env python3" > main.py || return
             ;;
         "go")
-            go mod init "$name"
-            echo "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tfmt.Println(\"Hello from $name\")\n}" > main.go
+            go mod init "$name" || return
+            echo "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tfmt.Println(\"Hello from $name\")\n}" > main.go || return
             ;;
         *)
-            echo "# $name\n\nA new project." > README.md
+            echo "# $name\n\nA new project." > README.md || return
             ;;
     esac
 
@@ -293,13 +307,16 @@ copydir() {
     local dir="${1:-$(pwd)}"
     [[ -d "$dir" ]] || { echo "Directory not found: $dir"; return 1; }
     local abs_dir
-    abs_dir="$(realpath "$dir")"
-    if command -v wl-copy >/dev/null 2>&1 && [[ -n "${WAYLAND_DISPLAY:-}" ]]; then
-        printf '%s' "$abs_dir" | wl-copy
-    elif command -v xclip >/dev/null 2>&1; then
-        printf '%s' "$abs_dir" | xclip -selection clipboard 2>/dev/null || true
+    abs_dir=$(realpath -- "$dir") || return
+    if { [[ -n "${WAYLAND_DISPLAY:-}" ]] && command -v wl-copy >/dev/null 2>&1 &&
+         printf '%s' "$abs_dir" | wl-copy; } ||
+       { [[ -n "${DISPLAY:-}" ]] && command -v xclip >/dev/null 2>&1 &&
+         printf '%s' "$abs_dir" | xclip -selection clipboard; }; then
+        printf 'Directory path copied: %s\n' "$abs_dir"
+    else
+        printf 'Could not copy directory path to the clipboard: %s\n' "$abs_dir" >&2
+        return 1
     fi
-    echo "Directory path copied: $abs_dir"
 }
 
 # Default browser switcher
@@ -336,9 +353,11 @@ set-default-browser() {
 }
 
 default-browser() {
-  printf 'HTTP:  %s\n' "$(xdg-mime query default x-scheme-handler/http)"
-  printf 'HTTPS: %s\n' "$(xdg-mime query default x-scheme-handler/https)"
-  printf 'HTML:  %s\n' "$(xdg-mime query default text/html)"
+  local http https html
+  http=$(xdg-mime query default x-scheme-handler/http) || return
+  https=$(xdg-mime query default x-scheme-handler/https) || return
+  html=$(xdg-mime query default text/html) || return
+  printf 'HTTP:  %s\nHTTPS: %s\nHTML:  %s\n' "$http" "$https" "$html"
 }
 
 alias use-brave='set-default-browser brave-browser.desktop'
@@ -359,17 +378,35 @@ serve-py() {
 }
 
 devinfo() {
+    local java_version python_version go_version docker_version branch
+    if java_version=$(java -version 2>&1); then
+        java_version=$(printf '%s\n' "$java_version" | head -1 | cut -d'"' -f2)
+    else
+        java_version='Not installed'
+    fi
+    python_version=$(python3 --version 2>/dev/null) || python_version='Not installed'
+    if go_version=$(go version 2>/dev/null); then
+        go_version=${go_version#go version }
+        go_version=${go_version%% *}
+    else
+        go_version='Not installed'
+    fi
+    docker_version=$(docker --version 2>/dev/null) || docker_version='Not installed'
+    docker_version=${docker_version#Docker version }
+
     echo "=== Development Environment Info ==="
     echo "OS: $(uname -s) $(uname -r)"
     echo "Shell: $SHELL"
-    echo "Java: $(java -version 2>&1 | head -1 | cut -d'"' -f2 2>/dev/null || echo 'Not installed')"
-    echo "Python: $(python3 --version 2>/dev/null | cut -d' ' -f2 || echo 'Not installed')"
+    echo "Java: $java_version"
+    echo "Python: ${python_version#Python }"
     echo "Node.js: $(node --version 2>/dev/null || echo 'Not installed')"
-    echo "Go: $(go version 2>/dev/null | cut -d' ' -f3 || echo 'Not installed')"
-    echo "Docker: $(docker --version 2>/dev/null | cut -d' ' -f3 | tr -d ',' || echo 'Not installed')"
+    echo "Go: $go_version"
+    echo "Docker: ${docker_version%%,*}"
     echo "Git: $(git --version | cut -d' ' -f3)"
     echo "Current Directory: $(pwd)"
-    [[ -d .git ]] && echo "Git Branch: $(git branch --show-current 2>/dev/null)"
+    if branch=$(git branch --show-current 2>/dev/null) && [[ -n "$branch" ]]; then
+        echo "Git Branch: $branch"
+    fi
 }
 
 setup-env() {
@@ -378,18 +415,22 @@ setup-env() {
     case "$project_type" in
         "node"|"js"|"javascript")
             echo "Setting up Node.js environment..."
-            [[ ! -f package.json ]] && npm init -y
-            npm install --save-dev eslint prettier
+            if [[ ! -f package.json ]]; then
+                npm init -y || return
+            fi
+            npm install --save-dev eslint prettier || return
             echo "Node.js environment setup complete"
             ;;
         "python"|"py")
             echo "Setting up Python environment..."
-            python3 -m venv venv
+            python3 -m venv venv || return
             echo "Virtual environment created. Activate with: source venv/bin/activate"
             ;;
         "go")
             echo "Setting up Go environment..."
-            [[ ! -f go.mod ]] && go mod init "$(basename "$(pwd)")"
+            if [[ ! -f go.mod ]]; then
+                go mod init "$(basename "$(pwd)")" || return
+            fi
             echo "Go module initialized"
             ;;
         *)
@@ -397,6 +438,7 @@ setup-env() {
             echo "  node    - Initialize package.json, install eslint & prettier"
             echo "  python  - Create virtual environment"
             echo "  go      - Initialize go module"
+            return 2
             ;;
     esac
 }

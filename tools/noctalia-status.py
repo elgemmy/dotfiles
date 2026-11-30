@@ -123,12 +123,13 @@ def main() -> int:
         dotted = format_path(path)
         source = base_file.name
         effective_val = base_val
+        lower_value = later_flat.get(path, (base_val, base_file.name))[0]
 
         if path in state_flat:
             state_val = state_flat[path]
             effective_val = state_val
             source = args.state_file.name
-            if strict_equal(base_val, state_val):
+            if strict_equal(lower_value, state_val):
                 status = "redundant-equal"
             else:
                 status = "overridden-by-state"
@@ -149,6 +150,7 @@ def main() -> int:
                 "key": dotted,
                 "status": status,
                 "base": base_val,
+                "without_state": lower_value,
                 "effective": effective_val,
                 "source": source,
             }
@@ -184,9 +186,12 @@ def main() -> int:
         if st == "active" and not args.show_all:
             continue
         if st == "overridden-by-state" or st == "overridden-by-config":
+            lower = ""
+            if st == "overridden-by-state" and not strict_equal(entry["base"], entry["without_state"]):
+                lower = f", without state={entry['without_state']!r}"
             print(
                 f"  {st:<20} {entry['key']} "
-                f"(base={entry['base']!r}, effective={entry['effective']!r} from {entry['source']})"
+                f"(base={entry['base']!r}{lower}, effective={entry['effective']!r} from {entry['source']})"
             )
         else:
             print(f"  {st:<20} {entry['key']} ({entry['source']})")

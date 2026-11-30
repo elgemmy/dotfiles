@@ -44,12 +44,8 @@ if $plan; then
   printf 'Software: ghostty (distro: deb, status: verified-live)\n'
   if $config_only; then
     printf 'Packages: (skipped due to --config-only)\n'
-  elif pkg_is_installed ghostty 2>/dev/null || command -v ghostty >/dev/null 2>&1; then
-    printf 'Packages: ghostty (already installed)\n'
-  elif candidate="$(_ghostty_candidate)"; then
-    printf 'Packages: ghostty (apt candidate: %s)\n' "$candidate"
   else
-    printf 'Packages: ghostty (no current apt candidate; add ppa:avengemedia/danklinux on Ubuntu or install upstream release)\n'
+    printf 'Packages: ghostty (install from configured apt repositories if missing)\n'
   fi
   printf 'Configuration:\n'
   _deploy_ghostty plan

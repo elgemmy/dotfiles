@@ -65,9 +65,9 @@ def is_noctalia_running() -> bool:
 
 
 def _toml_key(part: str) -> str:
-    if part and all(ch.isalnum() or ch in "-_" for ch in part):
+    if part and part.isascii() and all(ch.isalnum() or ch in "-_" for ch in part):
         return part
-    return json.dumps(part)
+    return json.dumps(part, ensure_ascii=False)
 
 
 def _toml_value(val: Any) -> str:
@@ -84,7 +84,7 @@ def _toml_value(val: Any) -> str:
             return "-inf"
         return repr(val)
     if isinstance(val, str):
-        return json.dumps(val)
+        return json.dumps(val, ensure_ascii=False)
     if isinstance(val, (dt.datetime, dt.date, dt.time)):
         return val.isoformat()
     if isinstance(val, list):

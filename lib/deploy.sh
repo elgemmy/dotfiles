@@ -89,13 +89,20 @@ deploy_entries_for_modules() {
   done < "$manifest"
 }
 
+_deploy_invalid_niri_seed() {
+  local dst=$1
+  [[ $dst == "$XDG_CONFIG_HOME/niri/config.kdl" &&
+     ( -e $dst || -L $dst ) && ( ! -f $dst || -L $dst ) ]]
+}
+
 deploy_plan() {
-  local mode src dst abs_src count=0
+  local mode src dst abs_src count=0 failures=0
   while IFS=$'\t' read -r mode src dst; do
     [[ -n $mode ]] || continue
     count=$((count + 1))
     if [[ ! -e $REPO_ROOT/$src ]]; then
       printf '  MISSING-SRC [%s] %s (source not found: %s)\n' "$mode" "$dst" "$src"
+      failures=$((failures + 1))
       continue
     fi
     case "$mode" in
@@ -112,6 +119,9 @@ deploy_plan() {
       seed)
         if [[ ! -e $dst && ! -L $dst ]]; then
           printf '  SEED     [seed]    %s <- %s\n' "$dst" "$src"
+        elif _deploy_invalid_niri_seed "$dst"; then
+          printf '  INVALID  [seed]    %s (expected a regular file)\n' "$dst"
+          failures=$((failures + 1))
         else
           printf '  NO-OP    [seed]    %s (exists; preserved)\n' "$dst"
         fi
@@ -124,6 +134,18 @@ deploy_plan() {
   if ((count == 0)); then
     printf '  (no configuration entries matched)\n'
   fi
+  ((failures == 0))
+}
+
+deploy_preflight() {
+  local mode src dst
+  while IFS=$'\t' read -r mode src dst; do
+    [[ -n $mode ]] || continue
+    [[ -e $REPO_ROOT/$src ]] || die "missing managed source: $REPO_ROOT/$src"
+    if [[ $mode == seed ]] && _deploy_invalid_niri_seed "$dst"; then
+      die "invalid seeded path (expected a regular file): $dst"
+    fi
+  done
 }
 
 deploy_apply() {
@@ -198,6 +220,12 @@ deploy_apply() {
         actions=$((actions + 1))
         ;;
       seed)
+        if _deploy_invalid_niri_seed "$dst"; then
+          echo "Invalid seeded path (expected a regular file): $dst" >&2
+          _deploy_rollback
+          trap - ERR
+          return 1
+        fi
         if [[ -e $dst || -L $dst ]]; then
           continue
         fi
@@ -275,7 +303,10 @@ deploy_check() {
         fi
         ;;
       seed)
-        if [[ -L $dst && ! -e $dst ]]; then
+        if _deploy_invalid_niri_seed "$dst"; then
+          printf 'FAIL [invalid-seed] %s (expected a regular file)\n' "$dst"
+          failures=$((failures + 1))
+        elif [[ -L $dst && ! -e $dst ]]; then
           printf 'FAIL [broken-seed-link] %s\n' "$dst"
           failures=$((failures + 1))
         elif [[ -e $dst ]]; then

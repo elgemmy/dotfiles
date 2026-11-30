@@ -11,6 +11,7 @@
 set -e
 
 BIN_DIR="/usr/local/bin"
+OPT_DIR="/opt"
 DESKTOP_DIR="$HOME/.local/share/applications"
 ICONS_BASE="$HOME/.local/share/icons/hicolor"
 
@@ -34,6 +35,7 @@ if [[ "$1" == "-y" ]]; then SKIP_CONFIRM=true; shift; fi
 
 NAME="$1"
 [ -z "$NAME" ] && die "Usage: tar-uninstall [-y] <name>"
+[[ "$NAME" =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "Invalid installed tar app name: $NAME"
 
 DESKTOP="$DESKTOP_DIR/$NAME.desktop"
 SYMLINK="$BIN_DIR/$NAME"
@@ -46,18 +48,24 @@ SYMLINK="$BIN_DIR/$NAME"
 TO_REMOVE=()        # user-owned files (rm)
 SUDO_REMOVE=()      # root-owned paths (sudo rm)
 
-# /opt install dir — derive from the Exec= binary path in the desktop entry,
-# falling back to the symlink target. Guard hard against deleting outside /opt.
+# The command link records the payload path independently of desktop Exec
+# quoting. Older launchers also record that path directly.
 INSTALL_DIR=""
-if [ -f "$DESKTOP" ]; then
-    EXEC_BIN=$(/usr/bin/grep -m1 '^Exec=' "$DESKTOP" | cut -d= -f2- | awk '{print $1}')
-    [ -n "$EXEC_BIN" ] && INSTALL_DIR=$(dirname "$EXEC_BIN")
-fi
-if [ -z "$INSTALL_DIR" ] && [ -L "$SYMLINK" ]; then
-    INSTALL_DIR=$(dirname "$(readlink -f "$SYMLINK")")
+if [ -L "$SYMLINK" ]; then
+    INSTALL_DIR=$(dirname "$(readlink -- "$SYMLINK")")
+elif [ -f "$DESKTOP" ]; then
+    EXEC_LINE=$(/usr/bin/grep -m1 '^Exec=' "$DESKTOP" | cut -d= -f2-)
+    if [[ "$EXEC_LINE" == \"* ]]; then
+        EXEC_LINE=${EXEC_LINE#\"}
+        EXEC_BIN=${EXEC_LINE%%\"*}
+    else
+        EXEC_BIN=${EXEC_LINE% %U}
+    fi
+    [[ -z "$EXEC_BIN" ]] || INSTALL_DIR=$(dirname "$EXEC_BIN")
 fi
 
-if [[ "$INSTALL_DIR" == /opt/?* ]] && [ "$INSTALL_DIR" != "/opt" ] && [ -d "$INSTALL_DIR" ]; then
+if [[ -n "$INSTALL_DIR" && "$(dirname "$INSTALL_DIR")" == "$OPT_DIR" && -d "$INSTALL_DIR" && ! -L "$INSTALL_DIR" ]] \
+    && [[ "$(realpath -e -- "$INSTALL_DIR")" == "$INSTALL_DIR" ]]; then
     SUDO_REMOVE+=("$INSTALL_DIR")
 elif [ -n "$INSTALL_DIR" ]; then
     echo "warning: refusing to auto-remove install dir '$INSTALL_DIR' (not under /opt) — remove it manually if needed"
@@ -67,7 +75,7 @@ fi
 
 if [ -f "$DESKTOP" ]; then
     ICON_PATH=$(/usr/bin/grep -m1 '^Icon=' "$DESKTOP" | cut -d= -f2-)
-    [[ "$ICON_PATH" == /* ]] && [ -f "$ICON_PATH" ] && TO_REMOVE+=("$ICON_PATH")
+    [[ "$ICON_PATH" == "$ICONS_BASE/"* ]] && [ -f "$ICON_PATH" ] && TO_REMOVE+=("$ICON_PATH")
     TO_REMOVE+=("$DESKTOP")
 fi
 

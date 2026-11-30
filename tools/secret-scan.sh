@@ -60,7 +60,7 @@ report_finding() {
 }
 
 collect_files() {
-  if [[ -d $SCAN_ROOT/.git ]] && command -v git >/dev/null 2>&1; then
+  if [[ -e $SCAN_ROOT/.git ]] && command -v git >/dev/null 2>&1; then
     git -C "$SCAN_ROOT" ls-files -z --cached --others --exclude-standard
   else
     (
@@ -75,6 +75,12 @@ declare -a local_patterns=()
 if [[ -n $LOCAL_REGEX_FILE && -r $LOCAL_REGEX_FILE ]]; then
   while IFS= read -r pat || [[ -n $pat ]]; do
     [[ -z $pat || $pat == \#* ]] && continue
+    if grep -Ei -- "$pat" /dev/null >/dev/null 2>&1; then
+      :
+    elif (($? != 1)); then
+      printf 'ERROR: invalid local deny-list expression in %s\n' "$LOCAL_REGEX_FILE" >&2
+      exit 2
+    fi
     local_patterns+=("$pat")
   done < "$LOCAL_REGEX_FILE"
 fi
@@ -85,9 +91,15 @@ NOCTALIA_PII_REGEX='^\[location\]|^[[:space:]]*address[[:space:]]*=|^\[lockscree
 SSH_PLATFORM_REGEX='remote\.SSH\.remotePlatform'
 HOME_PATH_LINE_REGEX='(^|[^A-Za-z0-9_}$])/home/[a-zA-Z0-9_][a-zA-Z0-9._-]*'
 HOME_PATH_TOKEN_REGEX='/home/[a-zA-Z0-9_][a-zA-Z0-9._-]*'
-SAFE_HOME_ALLOW='^/home/(<[^>]+>|user|username|youruser|example|\$)'
+SAFE_HOME_ALLOW='^/home/(user|username|youruser|example)$'
 
 scanned=0
+file_list="$(mktemp)"
+trap 'rm -f -- "$file_list"' EXIT
+if ! collect_files > "$file_list"; then
+  printf 'ERROR: cannot enumerate scan candidates in %s\n' "$SCAN_ROOT" >&2
+  exit 2
+fi
 while IFS= read -r -d '' rel; do
   [[ -n $rel ]] || continue
   abs="$SCAN_ROOT/$rel"
@@ -103,7 +115,7 @@ while IFS= read -r -d '' rel; do
 
   # 1. Forbidden filenames
   case "$base" in
-    secrets.env|.env|credentials.json|notification_history.enc|*.pem|*.key|*.un~|*.swp|*.swo)
+    secrets.env|.zshrc.work|.env|credentials.json|notification_history.enc|*.pem|*.key|*.un~|*.swp|*.swo)
       report_finding 'forbidden-filename' "$rel" "disallowed filename '$base'"
       ;;
     .env.*)
@@ -162,7 +174,7 @@ while IFS= read -r -d '' rel; do
       done < <(grep -IEni -- "$pat" "$abs" 2>/dev/null || true)
     done
   fi
-done < <(collect_files)
+done < "$file_list"
 
 if ((findings > 0)); then
   printf 'secret-scan FAILED: %d finding(s) across %d file(s).\n' "$findings" "$scanned" >&2

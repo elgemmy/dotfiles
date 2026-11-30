@@ -111,13 +111,23 @@ def load_jsonc(path: Path) -> dict[str, Any]:
     return data
 
 
+def strict_equal(left: Any, right: Any) -> bool:
+    if type(left) is not type(right):
+        return False
+    if isinstance(left, list):
+        return len(left) == len(right) and all(strict_equal(a, b) for a, b in zip(left, right))
+    if isinstance(left, dict):
+        return left.keys() == right.keys() and all(strict_equal(left[key], right[key]) for key in left)
+    return left == right
+
+
 def diff_curated(seed: dict[str, Any], live: dict[str, Any]) -> list[dict[str, Any]]:
     results: list[dict[str, Any]] = []
     for key in sorted(seed.keys()):
         seed_val = seed[key]
         if key not in live:
             results.append({"key": key, "status": "MISSING_IN_LIVE", "seed": seed_val, "live": None})
-        elif live[key] == seed_val and type(live[key]) is type(seed_val):
+        elif strict_equal(live[key], seed_val):
             results.append({"key": key, "status": "MATCH", "seed": seed_val, "live": live[key]})
         else:
             results.append({"key": key, "status": "DIFF", "seed": seed_val, "live": live[key]})

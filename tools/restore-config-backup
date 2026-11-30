@@ -10,7 +10,7 @@ Reverses a deployment recorded in manifest.tsv:
             (preserves any file the user replaced after deployment)
   - SEED  : removes target only if its SHA256 still matches the initial seeded hash
             (preserves user-edited seeded files)
-  - BACKUP: restores the backed-up file once the target path is clear
+  - BACKUP: restores a copy of the backed-up file once the target path is clear
 EOF
 }
 
@@ -75,7 +75,7 @@ fi
 
 mapfile -t records < "$manifest"
 
-# Pre-validate that every BACKUP record has its saved payload present before mutating anything.
+# Check backup payloads and destination parents before removing any deployed files.
 for ((i=${#records[@]}-1; i>=0; i--)); do
   line="${records[i]}"
   [[ -n $line && $line != \#* ]] || continue
@@ -86,6 +86,14 @@ for ((i=${#records[@]}-1; i>=0; i--)); do
       echo "ERROR: missing saved backup entry: $saved" >&2
       exit 1
     fi
+    parent="$(dirname -- "$first")"
+    while [[ ! -d $parent ]]; do
+      if [[ -e $parent || -L $parent ]]; then
+        printf 'ERROR: restore parent is not a directory: %s\n' "$parent" >&2
+        exit 1
+      fi
+      parent="$(dirname -- "$parent")"
+    done
   fi
 done
 
@@ -153,8 +161,20 @@ for ((i=${#records[@]}-1; i>=0; i--)); do
         if $dry_run; then
           printf 'DRY-RUN RESTORE %s <- %s\n' "$dst" "$saved"
         else
-          mkdir -p -- "$(dirname -- "$dst")"
-          mv -- "$saved" "$dst"
+          parent="$(dirname -- "$dst")"
+          mkdir -p -- "$parent"
+          staging="$(mktemp -d "$parent/.dotfiles-restore.XXXXXX")"
+          if ! cp -a -- "$saved" "$staging/entry" ||
+             ! mv -nT -- "$staging/entry" "$dst"; then
+            rm -rf -- "$staging"
+            exit 1
+          fi
+          if [[ -e $staging/entry || -L $staging/entry ]]; then
+            printf 'WARN preserving existing target at %s; backup remains at %s\n' "$dst" "$saved" >&2
+            rm -rf -- "$staging"
+            continue
+          fi
+          rmdir -- "$staging"
           printf 'RESTORED %s\n' "$dst"
         fi
       fi

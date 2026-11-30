@@ -111,6 +111,13 @@ if [[ -z $cmd ]]; then
   exit 2
 fi
 
+if [[ $cmd == restore ]]; then
+  ((${#positional[@]} <= 1)) || die "restore accepts at most one deployment path"
+else
+  ((${#positional[@]} == 0)) || die "unexpected argument: ${positional[0]}"
+  ! $dry_run || die "--dry-run is only supported for restore; use plan to preview apply"
+fi
+
 resolve_distro() {
   if [[ -n $distro ]]; then
     validate_distro "$distro"
@@ -174,6 +181,15 @@ resolve_modules() {
   fi
 
   MODULES=("${merged[@]}")
+  for m in "${MODULES[@]}"; do
+    if [[ -x $ROOT/installers/shared/$m.sh || -x $ROOT/installers/$DISTRO/$m.sh ||
+          -d $ROOT/desktops/$m ]] ||
+       pkg_file_for_module "$DISTRO" "$m" >/dev/null ||
+       awk -F '\t' -v module="$m" '$1 == module {found=1} END {exit !found}' "$(_deploy_manifest_path)"; then
+      continue
+    fi
+    die "unknown module for $DISTRO: $m"
+  done
 }
 
 cmd_plan() {
@@ -212,6 +228,9 @@ cmd_apply() {
   require_non_root
   resolve_distro
   resolve_modules false
+  local entries
+  entries="$(deploy_entries_for_modules "$DISTRO" "${MODULES[@]}")" || return
+  deploy_preflight <<< "$entries"
 
   printf 'Distro:  %s [%s]\n' "$DISTRO" "$(distro_status "$DISTRO")"
   [[ -z $profile ]] || printf 'Profile: %s\n' "$profile"
@@ -252,10 +271,14 @@ cmd_apply() {
     done
   fi
 
-  deploy_entries_for_modules "$DISTRO" "${MODULES[@]}" | deploy_apply
+  deploy_apply <<< "$entries"
 
   mkdir -p -- "$STATE_DIR"
-  [[ -z $profile ]] || printf '%s\n' "$profile" > "$STATE_DIR/last-profile"
+  if [[ -n $profile ]]; then
+    printf '%s\n' "$profile" > "$STATE_DIR/last-profile"
+  elif ((${#cli_modules[@]} > 0)); then
+    rm -f -- "$STATE_DIR/last-profile"
+  fi
   printf '%s\n' "${MODULES[*]}" > "$STATE_DIR/last-modules"
   printf '%s\n' "$DISTRO" > "$STATE_DIR/last-distro"
 }

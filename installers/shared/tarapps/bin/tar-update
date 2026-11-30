@@ -15,9 +15,30 @@ OPT_DIR="/opt"
 BIN_DIR="/usr/local/bin"
 ICONS_BASE="$HOME/.local/share/icons/hicolor"
 DESKTOP_DIR="$HOME/.local/share/applications"
-TMP="/tmp/tar-update-$$"
+TMP=""
+STAGE=""
+BACKUP=""
+PUBLISHED=false
+LINK_CHANGED=false
+HAD_LINK=false
+COMMITTED=false
 
-trap 'rm -rf "$TMP"' EXIT
+cleanup() {
+    if ! $COMMITTED; then
+        if $LINK_CHANGED; then
+            if $HAD_LINK; then sudo ln -sfnT -- "$OLD_BIN" "$COMMAND"
+            else sudo rm -f -- "$COMMAND"
+            fi
+        fi
+        if $PUBLISHED; then sudo rm -rf -- "$NEW_DIR"; fi
+        if [[ -n "$BACKUP" && -d "$BACKUP" ]]; then
+            sudo mv -T -- "$BACKUP" "$OLD_DIR" || return
+        fi
+    fi
+    if [[ -n "$STAGE" ]]; then sudo rm -rf -- "$STAGE"; fi
+    if [[ -n "$TMP" ]]; then rm -rf -- "$TMP"; fi
+}
+trap cleanup EXIT
 
 die()  { echo "error: $*" >&2; exit 1; }
 info() { echo "  $*"; }
@@ -56,60 +77,113 @@ extract_asar_icon() {
 
 [ -z "$NAME" ] || [ -z "$NEW_SRC" ] && die "Usage: tar-update <name> <path-to-new.tar.gz>"
 [ -f "$NEW_SRC" ] || die "File not found: $NEW_SRC"
+[[ "$NAME" =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "Invalid installed tar app name: $NAME"
 
 DESKTOP="$DESKTOP_DIR/$NAME.desktop"
 [ -f "$DESKTOP" ] || die "'$NAME' is not installed (no $DESKTOP). Use tar-install first."
 
-OLD_BIN=$(/usr/bin/grep -m1 '^Exec=' "$DESKTOP" | cut -d= -f2- | awk '{print $1}')
+COMMAND="$BIN_DIR/$NAME"
+if [[ -L "$COMMAND" ]]; then
+    HAD_LINK=true
+    OLD_BIN=$(readlink -- "$COMMAND")
+else
+    [[ ! -e "$COMMAND" ]] || die "Refusing to replace existing command: $COMMAND"
+    EXEC_LINE=$(/usr/bin/grep -m1 '^Exec=' "$DESKTOP" | cut -d= -f2-)
+    if [[ "$EXEC_LINE" == \"* ]]; then
+        EXEC_LINE=${EXEC_LINE#\"}
+        OLD_BIN=${EXEC_LINE%%\"*}
+    else
+        OLD_BIN=${EXEC_LINE% %U}
+    fi
+fi
 OLD_DIR=$(dirname "$OLD_BIN")
-[[ "$OLD_DIR" == /opt/?* ]] || die "Existing install dir '$OLD_DIR' is not under /opt — refusing to update."
+[[ "$(dirname "$OLD_DIR")" == "$OPT_DIR" && ! -L "$OLD_DIR" && \
+    ( ! -e "$OLD_DIR" || -d "$OLD_DIR" ) ]] \
+    || die "Existing install dir '$OLD_DIR' is not an app directory under $OPT_DIR"
+[[ "$(realpath -m -- "$OLD_DIR")" == "$OLD_DIR" ]] || die "Invalid existing install directory: $OLD_DIR"
 
 # ── inspect new archive ───────────────────────────────────────────────────────
 
-NEW_TOP=$(tar tf "$NEW_SRC" 2>/dev/null | head -1 | cut -d/ -f1)
-[ -z "$NEW_TOP" ] && die "Could not read archive contents"
+CONTENTS=$(tar tf "$NEW_SRC" --quoting-style=literal) || die "Could not read archive contents"
+NEW_TOP=
+while IFS= read -r entry; do
+    while [[ "$entry" == ./* ]]; do entry=${entry#./}; done
+    [[ -z "$entry" || "$entry" == . ]] && continue
+    root=${entry%%/*}
+    [[ -n "$root" && "$root" != .. ]] || die "Archive must contain one app directory"
+    [[ -z "$NEW_TOP" || "$NEW_TOP" == "$root" ]] || die "Archive must contain one app directory"
+    NEW_TOP=$root
+done <<< "$CONTENTS"
+[[ -n "$NEW_TOP" ]] || die "Archive is empty"
 NEW_DIR="$OPT_DIR/$NEW_TOP"
+if [[ "$NEW_DIR" != "$OLD_DIR" && ( -e "$NEW_DIR" || -L "$NEW_DIR" ) ]]; then
+    die "New installation directory already exists: $NEW_DIR"
+fi
 
 echo "→ Updating $NAME ($OLD_DIR → $NEW_DIR, sudo required)"
 
 # ── swap payload ──────────────────────────────────────────────────────────────
 
-sudo rm -rf "$OLD_DIR"
-[ "$NEW_DIR" != "$OLD_DIR" ] && [ -e "$NEW_DIR" ] && sudo rm -rf "$NEW_DIR"
-sudo tar xf "$NEW_SRC" -C "$OPT_DIR" || die "Extraction failed"
-[ -d "$NEW_DIR" ] || die "Expected $NEW_DIR after extraction, not found"
+STAGE=$(sudo mktemp -d "$OPT_DIR/.tar-update.XXXXXX")
+sudo chmod 755 "$STAGE"
+STAGED_TREE="$STAGE/replacement"
+sudo mkdir -- "$STAGED_TREE"
+sudo tar xf "$NEW_SRC" -C "$STAGED_TREE" || die "Extraction failed"
+STAGED_APP="$STAGED_TREE/$NEW_TOP"
+[[ -d "$STAGED_APP" && ! -L "$STAGED_APP" ]] || die "Expected an app directory: $NEW_TOP"
 
-BIN=$(find_binary "$NEW_DIR" "$NAME")
-[ -z "$BIN" ] && die "Could not find a launchable binary in $NEW_DIR (tune find_binary)"
+STAGED_BIN=$(find_binary "$STAGED_APP" "$NAME")
+[ -z "$STAGED_BIN" ] && die "Could not find a launchable binary in $NEW_TOP (tune find_binary)"
+BIN="$NEW_DIR/${STAGED_BIN##*/}"
 
-if [ -f "$NEW_DIR/chrome-sandbox" ]; then
-    sudo chown root:root "$NEW_DIR/chrome-sandbox"
-    sudo chmod 4755 "$NEW_DIR/chrome-sandbox"
+if [ -f "$STAGED_APP/chrome-sandbox" ]; then
+    sudo chown root:root "$STAGED_APP/chrome-sandbox"
+    sudo chmod 4755 "$STAGED_APP/chrome-sandbox"
 fi
-
-sudo ln -sf "$BIN" "$BIN_DIR/$NAME"
 
 # ── refresh icon & desktop Exec (in case the dir/binary path changed) ─────────
 
-mkdir -p "$TMP"
+TMP=$(mktemp -d)
 ICON_DEST=$(/usr/bin/grep -m1 '^Icon=' "$DESKTOP" | cut -d= -f2-)
-if [ -n "$ICON_DEST" ]; then
+if [[ "$ICON_DEST" == "$ICONS_BASE/"* ]]; then
     mkdir -p "$(dirname "$ICON_DEST")"
-    LOOSE=$(find "$NEW_DIR" -path '*/icons/hicolor/512x512/apps/*.png' 2>/dev/null | head -1)
-    [ -z "$LOOSE" ] && LOOSE=$(find "$NEW_DIR" -maxdepth 2 -iname '*.png' 2>/dev/null | head -1)
+    LOOSE=$(find "$STAGED_APP" -path '*/icons/hicolor/512x512/apps/*.png' 2>/dev/null | head -1)
+    [ -z "$LOOSE" ] && LOOSE=$(find "$STAGED_APP" -maxdepth 2 -iname '*.png' 2>/dev/null | head -1)
     if [ -n "$LOOSE" ]; then
-        cp "$LOOSE" "$ICON_DEST" && info "Icon refreshed (from tree)"
-    elif [ -f "$NEW_DIR/resources/app.asar" ] && extract_asar_icon "$NEW_DIR/resources/app.asar" "$ICON_DEST"; then
-        info "Icon refreshed (from app.asar)"
+        cp "$LOOSE" "$TMP/refreshed-icon.png"
+    elif [ -f "$STAGED_APP/resources/app.asar" ]; then
+        extract_asar_icon "$STAGED_APP/resources/app.asar" "$TMP/refreshed-icon.png" || true
     fi
 fi
 
-# Update the Exec path if it moved (preserve any trailing args like %U)
-if [ "$BIN" != "$OLD_BIN" ]; then
-    EXEC_ARGS=$(/usr/bin/grep -m1 '^Exec=' "$DESKTOP" | cut -d= -f2- | cut -s -d' ' -f2-)
-    sed -i "s|^Exec=.*|Exec=$BIN${EXEC_ARGS:+ $EXEC_ARGS}|" "$DESKTOP"
-    info "Desktop Exec updated"
+OLD_BIN="$OLD_BIN" INSTALL_COMMAND="$COMMAND" awk '
+    BEGIN {
+        old = ENVIRON["OLD_BIN"]
+        command = ENVIRON["INSTALL_COMMAND"]
+    }
+    /^Exec=/ {
+        value = substr($0, 6)
+        if (index(value, "\"" old "\"") == 1) $0 = "Exec=\"" command "\"" substr(value, length(old) + 3)
+        else if (index(value, old " ") == 1 || value == old) $0 = "Exec=\"" command "\"" substr(value, length(old) + 1)
+    }
+    { print }
+' "$DESKTOP" > "$TMP/$NAME.desktop"
+
+if [[ -d "$OLD_DIR" ]]; then
+    BACKUP="$STAGE/previous"
+    sudo mv -T -- "$OLD_DIR" "$BACKUP"
 fi
+sudo mv -nT -- "$STAGED_APP" "$NEW_DIR"
+[[ ! -e "$STAGED_APP" ]] || die "New installation directory already exists: $NEW_DIR"
+PUBLISHED=true
+sudo ln -sfnT -- "$BIN" "$COMMAND"
+LINK_CHANGED=true
+if [[ -f "$TMP/refreshed-icon.png" ]]; then
+    cp -- "$TMP/refreshed-icon.png" "$ICON_DEST"
+    info "Icon refreshed"
+fi
+mv -- "$TMP/$NAME.desktop" "$DESKTOP"
+COMMITTED=true
 
 update-desktop-database "$DESKTOP_DIR" 2>/dev/null || true
 gtk-update-icon-cache   "$ICONS_BASE" -f -t 2>/dev/null || true

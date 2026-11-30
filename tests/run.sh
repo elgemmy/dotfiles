@@ -215,6 +215,45 @@ fi
 [[ ! -e $rb_tmp/config/git/ignore && ! -L $rb_tmp/config/git/ignore ]] || fail "rollback left behind git/ignore"
 pass "mid-deployment transactional rollback"
 
+# A parser failure must reject the entire batch, even after a valid row.
+preflight_tmp="$TMP_BASE/manifest-preflight"
+mkdir -p "$preflight_tmp/home"
+printf 'vim\tsymlink\tconfigs/vim/vimrc\t$HOME/.vimrc\t*\nmalformed\n' > "$preflight_tmp/manifest.tsv"
+if HOME="$preflight_tmp/home" XDG_CONFIG_HOME="$preflight_tmp/config" \
+  XDG_STATE_HOME="$preflight_tmp/state" MANIFEST_FILE="$preflight_tmp/manifest.tsv" \
+  "$ROOT/dotfiles.sh" apply --module vim --distro deb --config-only >/dev/null 2>&1; then
+  fail "apply accepted a malformed manifest"
+fi
+[[ ! -L $preflight_tmp/home/.vimrc && ! -e $preflight_tmp/state ]] || \
+  fail "apply changed files before validating the whole manifest"
+pass "malformed deployment manifest changed no files"
+
+# A broken parent discovered before mutation leaves every backup retryable.
+restore_tmp="$TMP_BASE/restore-preflight"
+mkdir -p "$restore_tmp/home/first" "$restore_tmp/home/second"
+printf 'original first\n' > "$restore_tmp/home/first/config"
+printf 'original second\n' > "$restore_tmp/home/second/config"
+printf 'vim\tsymlink\tconfigs/vim/vimrc\t$HOME/first/config\t*\nvim\tsymlink\tconfigs/vim/vimrc\t$HOME/second/config\t*\n' \
+  > "$restore_tmp/manifest.tsv"
+HOME="$restore_tmp/home" XDG_CONFIG_HOME="$restore_tmp/config" \
+  XDG_STATE_HOME="$restore_tmp/state" MANIFEST_FILE="$restore_tmp/manifest.tsv" \
+  "$ROOT/dotfiles.sh" apply --module vim --distro deb --config-only >/dev/null
+restore_deployment="$(<"$restore_tmp/state/dotfiles/last-deployment")"
+rm -- "$restore_tmp/home/first/config"
+rmdir -- "$restore_tmp/home/first"
+touch "$restore_tmp/home/first"
+if "$ROOT/tools/restore-config-backup" --dry-run "$restore_deployment" >/dev/null 2>&1 ||
+   "$ROOT/tools/restore-config-backup" "$restore_deployment" >/dev/null 2>&1; then
+  fail "restore accepted a non-directory destination parent"
+fi
+[[ -L $restore_tmp/home/second/config ]] || fail "restore modified a target before preflight"
+rm -- "$restore_tmp/home/first"
+"$ROOT/tools/restore-config-backup" "$restore_deployment" >/dev/null
+"$ROOT/tools/restore-config-backup" "$restore_deployment" >/dev/null 2>&1
+[[ $(<"$restore_tmp/home/first/config") == 'original first' &&
+   $(<"$restore_tmp/home/second/config") == 'original second' ]] || fail "restore retry lost a backup"
+pass "restore preflight and retry preserved both original files"
+
 # 10. kdev.desktop check (dev.kitty-session, no daily.kitty-session, no hardcoded /home)
 echo '=== 10. kdev.desktop check ==='
 kdev="$ROOT/configs/kitty/desktop/kdev.desktop"
@@ -363,5 +402,33 @@ echo '=== 13. Distro detection & adapters ==='
   done
 )
 pass "distro detection and all 4 distro package adapters"
+
+echo '=== 14. Zsh utility smoke test ==='
+if command -v zsh >/dev/null 2>&1; then
+  zsh_tmp="$TMP_BASE/zsh-utils"
+  mkdir -p "$zsh_tmp/home/bin" "$zsh_tmp/work/case dir"
+  printf 'needle\n' > "$zsh_tmp/work/case dir/case.txt"
+  printf 'needle\n' > "$zsh_tmp/work/decoy.log"
+  for tool in rg fd; do
+    printf '#!/bin/sh\nexit 93\n' > "$zsh_tmp/home/bin/$tool"
+  done
+  printf '#!/bin/sh\ngrep -m1 case\n' > "$zsh_tmp/home/bin/fzf"
+  printf '#!/bin/sh\nprintf "%%s\\n" "$@"\n' > "$zsh_tmp/home/bin/vim"
+  chmod +x "$zsh_tmp/home/bin/"*
+  zsh -n "$ROOT/configs/zsh/zshrc" || fail "invalid zsh loader"
+  zsh -n "$ROOT/configs/zsh/modules/main.zsh" || fail "invalid zsh module"
+  env -i HOME="$zsh_tmp/home" PATH="$(getconf PATH)" TERM=xterm \
+    "$(command -v zsh)" -fic '
+      source "$1"
+      [[ "$aliases[grep]" == rg && "$aliases[find]" == fd ]] || exit 1
+      cd "$2" || exit 1
+      [[ "$(grepf needle "*.txt")" == "./case dir/case.txt:needle" ]] || exit 1
+      (fcd "case dir" && [[ "$PWD" == "$2/case dir" ]]) || exit 1
+      [[ "$(vff)" == $'"'"'--\n./case dir/case.txt'"'"' ]] || exit 1
+    ' zsh "$ROOT/configs/zsh/modules/main.zsh" "$zsh_tmp/work" || fail "Zsh search helpers"
+  pass "Zsh search helpers work with rg and fd aliases enabled"
+else
+  echo 'SKIP: zsh unavailable'
+fi
 
 echo 'ALL OFFLINE TESTS PASSED'

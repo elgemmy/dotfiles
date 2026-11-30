@@ -16,13 +16,7 @@ A lightweight system for managing AppImages as proper desktop apps — with laun
 From the repo root:
 
 ```bash
-cd appimages && ./install.sh
-```
-
-Or as part of the master installer:
-
-```bash
-./install.sh   # choose "AppImage Management" when prompted
+./installers/shared/appimages/install.sh
 ```
 
 ### Dependencies
@@ -84,9 +78,9 @@ appimage-update t3code      ~/Downloads/t3code-0.0.16.AppImage
 ```
 
 The script will:
-1. Replace `~/Applications/<name>.AppImage` with the new file
+1. Verify that the new file extracts successfully, then replace `~/Applications/<name>.AppImage`
 2. Refresh the icon from the new build
-3. Update the version field in the existing `.desktop` entry
+3. Set the version field in the existing `.desktop` entry when the new AppImage supplies it
 4. Refresh caches
 
 ---
@@ -136,7 +130,7 @@ Use `ls ~/Applications/` to see installed AppImages on this machine.
 
 ## Replicating on a New Machine
 
-On a fresh install, run `./install.sh` from the repo root (or `appimages/install.sh` directly). Then re-download your AppImages and run `appimage-install` for each:
+On a fresh install, run `./installers/shared/appimages/install.sh` from the repo root. Then re-download your AppImages and run `appimage-install` for each:
 
 ```bash
 appimage-install ~/Downloads/Obsidian-x.x.x.AppImage

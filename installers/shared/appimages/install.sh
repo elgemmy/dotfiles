@@ -61,4 +61,4 @@ echo -e "  ${YELLOW}appimage-install <file.AppImage>${NC}         install a new 
 echo -e "  ${YELLOW}appimage-update <name> <file.AppImage>${NC}   update an installed AppImage"
 echo -e "  ${YELLOW}appimage-uninstall [-y] <name>${NC}           remove an installed AppImage"
 echo
-echo -e "${BLUE}See appimages/README.md for full documentation.${NC}"
+echo -e "${BLUE}See installers/shared/appimages/README.md for full documentation.${NC}"
