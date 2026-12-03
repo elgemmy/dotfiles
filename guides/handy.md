@@ -113,7 +113,7 @@ What `desktops/niri/overlays/dictation.kdl` configures:
 - **Floating bottom pill `window-rule`**: matches `app-id="^Handy$" title="^Recording$"` with `open-floating true`, `open-focused false`, `default-floating-position x=0 y=30 relative-to="bottom"`, and focus-ring/border/shadow disabled so recording never steals focus.
 - **Keybindings (`repeat=false`)**:
   - `Ctrl+Space` → `handy --toggle-transcription`
-  - `Ctrl+Shift+Space` → `handy --toggle-post-process`
+  - `Ctrl+Shift+S` → `handy --toggle-post-process`
   - `Ctrl+Alt+Escape` → `handy --cancel`
 
 ---

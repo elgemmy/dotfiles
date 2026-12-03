@@ -28,6 +28,6 @@ binds {
     F8 repeat=false hotkey-overlay-title="Hex: Start / Stop Dictation" { spawn "hex-desktop" "dictation" "toggle"; }
     Ctrl+Alt+V repeat=false hotkey-overlay-title="Hex: Paste Last Dictation" { spawn "hex-desktop" "paste-last"; }
     Ctrl+Space repeat=false hotkey-overlay-title="Handy: Start / Stop Dictation" { spawn "handy" "--toggle-transcription"; }
-    Ctrl+Shift+Space repeat=false hotkey-overlay-title="Handy: Dictation with AI Cleanup" { spawn "handy" "--toggle-post-process"; }
+    Ctrl+Shift+S repeat=false hotkey-overlay-title="Handy: Dictation with AI Cleanup" { spawn "handy" "--toggle-post-process"; }
     Ctrl+Alt+Escape repeat=false hotkey-overlay-title="Handy: Cancel Recording" { spawn "handy" "--cancel"; }
 }
