@@ -3,3 +3,6 @@ wl-clipboard
 wtype
 ydotool
 mesa-vulkan-drivers
+# Hex English uses the desktop keyring and notifications.
+libsecret-tools
+libnotify-bin

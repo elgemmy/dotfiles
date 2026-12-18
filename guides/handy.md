@@ -97,35 +97,9 @@ Handy writes its settings to `~/.local/share/com.pais.handy/settings_store.json`
 
 ---
 
-## 5. Niri Integration (`desktops/niri/overlays/dictation.kdl`)
+## 5. Niri shortcuts
 
-Wayland apps cannot bind global shortcuts directly, so Niri owns the hotkeys and invokes Handy's CLI IPC via `PATH`.
-
-Deploy the dictation overlay:
-
-```sh
-./dotfiles.sh plan --module dictation --config-only
-./dotfiles.sh apply --module dictation --config-only
-```
-
-What `desktops/niri/overlays/dictation.kdl` configures:
-
-- **Floating bottom pill `window-rule`**: matches `app-id="^Handy$" title="^Recording$"` with `open-floating true`, `open-focused false`, `default-floating-position x=0 y=30 relative-to="bottom"`, and focus-ring/border/shadow disabled so recording never steals focus.
-- **Keybindings (`repeat=false`)**:
-  - `Ctrl+Space` → `handy --toggle-transcription`
-  - `Ctrl+Shift+S` → `handy --toggle-post-process`
-  - `Ctrl+Alt+Escape` → `handy --cancel`
-
----
-
-## 6. End-to-End Flow
-
-1. Focus any input field (browser, editor, or terminal) and tap `Ctrl+Space`.
-2. Niri runs `handy --toggle-transcription`; the bottom recording pill appears without stealing focus and plays the marimba chime.
-3. Speak, then tap `Ctrl+Space` again (or `Ctrl+Alt+Escape` to cancel).
-4. Handy transcribes locally, copies the text via `wl-copy`, and synthesizes `Ctrl+V` via `ydotool`.
-
----
+The shared dictation overlay now binds Ctrl+Space to [Hex English](hex.md). For optional Handy use, bind an unused shortcut in `~/.config/niri/local.kdl` to `handy --toggle-transcription`. Use `handy --cancel` to discard a recording.
 
 ## Verify
 
@@ -140,7 +114,5 @@ systemctl --user is-active ydotool.service
 pgrep -x handy
 niri validate --config ~/.config/niri/config.kdl
 
-# 3. Functional test
-# Focus a GUI text editor, tap Ctrl+Space, speak a short phrase, tap Ctrl+Space again,
-# and verify the transcript pastes cleanly. Repeat in a terminal if using Ctrl+Shift+V via Hex.
+# In a text editor, toggle Handy twice with your own shortcut and verify paste.
 ```

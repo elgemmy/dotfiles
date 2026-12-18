@@ -20,7 +20,7 @@ Read this before modifying any file under `desktops/niri/` or `~/.config/niri/`.
    - On distros shipping an older Niri release, either upgrade Niri or create empty `~/.config/niri/{local-outputs,dictation,local}.kdl` files and remove `optional=true` locally.
 
 4. **Session `PATH` on non-systemd distros (Void):**
-   - `overlays/dictation.kdl` and `shared.kdl` spawn binaries via `PATH` (`hex-desktop`, `handy`, `noctalia`, `kitty`) with zero hardcoded home paths.
+   - `overlays/dictation.kdl` and `shared.kdl` spawn binaries via `PATH` (`hex-desktop`, `noctalia`, `kitty`) with zero hardcoded home paths.
    - On non-systemd distros (e.g., Void Linux), ensure `$HOME/.local/bin` is exported in Niri's session `PATH` (for example in `~/.profile` or the session launcher) so `spawn "hex-desktop"` resolves.
 
 5. **No secrets or machine-local state in `desktops/niri/`:**
@@ -31,7 +31,7 @@ Read this before modifying any file under `desktops/niri/` or `~/.config/niri/`.
 - `config.seed.kdl` — Seeded to `~/.config/niri/config.kdl` (regular file, never overwritten).
 - `shared.kdl` — Symlinked to `~/.config/niri/shared.kdl` (cross-distro source of truth).
 - `<distro>/distro.kdl` — Symlinked to `~/.config/niri/distro.kdl` (`deb` is `verified-live`; `void`, `arch`, `fedora` are `experimental`).
-- `overlays/dictation.kdl` — Optional symlink to `~/.config/niri/dictation.kdl` (Handy + Hex).
+- `overlays/dictation.kdl` — Optional symlink to `~/.config/niri/dictation.kdl` (Hex).
 - `bin/hex-desktop` — Symlinked to `~/.local/bin/hex-desktop` (terminal-aware Hex paste wrapper).
 - `templates/` — Anonymized examples for `local-outputs.kdl` and `local.kdl`.
 

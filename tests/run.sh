@@ -359,6 +359,21 @@ if [[ -f $ROOT/desktops/niri/config.seed.kdl ]] && command -v niri >/dev/null 2>
   HOME="$niri_tmp/home" XDG_CONFIG_HOME="$niri_tmp/config" XDG_DATA_HOME="$niri_tmp/data" XDG_STATE_HOME="$niri_tmp/state" \
     "$ROOT/dotfiles.sh" apply --module niri --module dictation --config-only --distro deb --non-interactive >/dev/null
   niri validate --config "$niri_tmp/config/niri/config.kdl" || fail "niri validate failed"
+  [[ -x $niri_tmp/data/hex-english/translate && -s $niri_tmp/data/hex-english/model ]] || fail "missing Hex English defaults"
+  python3 - "$niri_tmp/home/.local/bin/hex-desktop" <<'PYTEST'
+import runpy, sys
+from unittest.mock import patch
+wrapper = runpy.run_path(sys.argv[1])
+for app in ("kitty", "kdev", "herdr-app", "com.mitchellh.ghostty"):
+    assert wrapper["terminal"]({"app_id": app})
+for app in ("Chatgpt", "google-chrome", None):
+    assert not wrapper["terminal"]({"app_id": app})
+with patch("subprocess.run") as call, patch("shutil.which", return_value=None):
+    call.return_value.returncode = 0
+    call.return_value.stdout = b"text/plain\nx-kde-passwordManagerHint\n"
+    assert wrapper["paste"]("example", False, None, lambda: True) == 1
+    call.assert_called_once_with(["wl-paste", "--list-types"], capture_output=True, timeout=3)
+PYTEST
   pass "isolated niri validate passed"
 else
   echo 'SKIP: niri binary or desktops/niri/config.seed.kdl unavailable'

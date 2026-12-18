@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 """Run Hex with the paste shortcut appropriate for the focused Niri window."""
+import fcntl
 import json
+import os
+from pathlib import Path
 import shutil
 import subprocess
 import sys
+import time
 
-TERMINAL_APP_IDS = {"kitty", "kdev", "ghostty", "com.mitchellh.ghostty"}
+TERMINAL_APP_IDS = {"herdr-app", "kitty", "kdev", "ghostty", "com.mitchellh.ghostty"}
 
 
 def resolve_bin(name: str, fallback: str) -> str:
@@ -16,28 +20,178 @@ def run(*args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(args, check=True, capture_output=True, text=True, timeout=8)
 
 
+def notify(message):
+    if shutil.which("notify-send"):
+        try:
+            subprocess.run(["notify-send", "-t", "4000", "Hex English", message], timeout=3)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+
+
+def terminal(window):
+    return (window.get("app_id") or "").lower() in TERMINAL_APP_IDS
+
+
+def clipboard_types():
+    result = subprocess.run(["wl-paste", "--list-types"], capture_output=True, timeout=3)
+    if result.returncode and b"Nothing is copied" not in result.stderr:
+        raise ValueError("Clipboard unavailable")
+    return result.stdout.decode().splitlines()
+
+
+def paste(line, shifted, copier, still_focused):
+    """Offer one private UTF-8 selection and send a physical paste chord."""
+    kinds = clipboard_types()
+    formats = ("text/uri-list", "image/png", "text/plain;charset=utf-8",
+               "text/plain", "UTF8_STRING", "image/jpeg")
+    mime = next((fmt for fmt in formats if fmt in kinds), None)
+    if (kinds and not mime) or any("password" in k.lower() or "secret" in k.lower() for k in kinds):
+        notify("Protected or unsupported clipboard. Skipped paste. Original in Hex history.")
+        return 1
+    if mime:
+        saved = subprocess.run(
+            ["wl-paste", "--no-newline", "--type", mime],
+            check=True, capture_output=True, timeout=4,
+        ).stdout
+
+    # Foreground wl-copy exits when another application takes ownership.
+    with subprocess.Popen(
+        [copier, "--foreground", "--sensitive", "--type", "text/plain;charset=utf-8"],
+        stdin=subprocess.PIPE,
+    ) as owner:
+        try:
+            owner.stdin.write(line.encode())
+            owner.stdin.close()
+            for _ in range(25):
+                if owner.poll() is not None:
+                    raise ValueError("Clipboard ownership lost")
+                if "x-kde-passwordManagerHint" in clipboard_types():
+                    break
+                time.sleep(0.01)
+            else:
+                raise ValueError("Clipboard unavailable")
+            if not still_focused() or owner.poll() is not None:
+                raise ValueError("Focus or clipboard changed")
+            # Linux evdev Ctrl (29), optional Shift (42), V (47).
+            keys = ["42:1", "47:1", "47:0", "42:0"] if shifted else ["47:1", "47:0"]
+            run("ydotool", "key", "29:1", *keys, "29:0")
+            time.sleep(0.3)
+        finally:
+            try:
+                if mime and owner.poll() is None:
+                    subprocess.run(
+                        ["wl-copy", "--type", mime], input=saved, check=True, timeout=5,
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                    )
+            finally:
+                if owner.poll() is None:
+                    owner.terminate()
+    return 0
+
+
+def english(niri_bin, hex_bin):
+    """Stop only a dictation, never a meeting or another client's recording."""
+    home = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "hex-english"
+    translator = home / "translate"
+    copier = home / "bin/wl-copy"
+    if not os.access(translator, os.X_OK) or not os.access(copier, os.X_OK) or not all(
+        shutil.which(tool) for tool in ("ydotool", "wl-copy", "wl-paste")
+    ):
+        notify("English dictation setup incomplete. See guides/hex.md or use F8.")
+        return 1
+
+    def capture():
+        return json.loads(run(hex_bin, "status", "--json").stdout)["capture"]
+
+    def window():
+        return json.loads(run(niri_bin, "msg", "--json", "focused-window").stdout) or {}
+
+    with (Path(os.environ["XDG_RUNTIME_DIR"]) / "hex-english.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            notify("Already translating.")
+            return 1
+        state = capture()
+        if state["state"] == "idle" and not state["pending_jobs"]:
+            check = subprocess.run([translator, "--check"], capture_output=True, timeout=13)
+            if check.returncode:
+                notify("Cloud translation unavailable. Check your keyring or use F8.")
+                return 1
+            run(hex_bin, "dictation", "start", "--raw", "--json")
+            return 0
+        if state["recording"] != "dictation" or state["state"] != "recording":
+            notify("Hex is busy. Try again when it's idle.")
+            return 1
+        focused = window()
+        target = focused.get("id")
+        if target is None:
+            notify("Focus a text field and press Ctrl+Space again to finish.")
+            return 1
+        result = subprocess.run(
+            [hex_bin, "dictation", "stop", "--print", "--json"],
+            capture_output=True, text=True, timeout=70,
+        )
+        if result.returncode == 4:
+            notify("No speech detected.")
+            return 0
+        result.check_returncode()
+        transcript = json.loads(result.stdout)
+        if transcript["status"] != "transcript" or not transcript["text"].strip():
+            raise ValueError("Missing transcript")
+        if window().get("id") != target:
+            notify("Window changed. Nothing sent. Original in Hex history.")
+            return 1
+        notify("Translating text via OpenAI…")
+        converted = subprocess.run(
+            [translator], input=transcript["text"], capture_output=True, text=True,
+            timeout=36,
+        )
+        if converted.returncode:
+            reason = {
+                3: "Unlock your keyring or check the API key.",
+                4: "Check API key permissions.",
+                5: "API limit reached.",
+            }.get(converted.returncode, "Translation failed.")
+            notify(reason + " Original in Hex history.")
+            return 1
+        line = " ".join(converted.stdout.split())
+        if not line or not line.isprintable():
+            raise ValueError("Invalid output")
+        if capture()["state"] != "idle" or window().get("id") != target:
+            notify("Focus or recording changed. Skipped paste. Original in Hex history.")
+            return 1
+        return paste(line, terminal(focused), copier, lambda: window().get("id") == target)
+
+
 def main() -> int:
-    if sys.argv[1:] not in (["dictation", "toggle"], ["paste-last"]):
-        sys.exit("Usage: hex-desktop dictation toggle | paste-last")
+    if sys.argv[1:] not in (["dictation", "toggle"], ["paste-last"], ["english"]):
+        sys.exit("Usage: hex-desktop dictation toggle | paste-last | english")
 
     niri_bin = resolve_bin("niri", "/usr/bin/niri")
     hex_bin = resolve_bin("hex", "/usr/bin/hex")
 
+    if sys.argv[1:] == ["english"]:
+        try:
+            return english(niri_bin, hex_bin)
+        except (subprocess.SubprocessError, OSError, ValueError, KeyError, TypeError):
+            notify("English dictation failed. Check Hex history for the original.")
+            return 1
+
     try:
         focused = json.loads(run(niri_bin, "msg", "--json", "focused-window").stdout)
-        app_id = ((focused or {}).get("app_id") or "").lower()
-        terminal = app_id in TERMINAL_APP_IDS
+        shifted = terminal(focused or {})
         settings = json.loads(
             run(hex_bin, "settings", "get", "paste_with_shift", "--json").stdout
         )
         current = settings["settings"][0]["value"]
-        if current != terminal:
+        if current != shifted:
             run(
                 hex_bin,
                 "settings",
                 "set",
                 "paste_with_shift",
-                "on" if terminal else "off",
+                "on" if shifted else "off",
                 "--json",
             )
         result = run(hex_bin, *sys.argv[1:])
